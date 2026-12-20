@@ -72,6 +72,6 @@ The display works on the nRF52840 and, in the companion version, on the ESP32-S3
 
 ## E22P
 
-**868 and 915:** join the two pads marked "for E22P 868/915" with solder. Pin 6 of these modules is an enable pin that must stay high, but standard firmware pulls this line low during transmit. The solder bridge keeps it high.
+**868 and 915:** join the two pads marked "E22P 868/915" with solder. Pin 6 of these modules is an enable pin that must stay high, but standard firmware pulls this line low during transmit. The solder bridge keeps it high.
 
 **433:** leave the pads open. This version works like a normal E22. The English PDF manual swaps the names of pins 6 and 7; the Ebyte product page shows the right order.

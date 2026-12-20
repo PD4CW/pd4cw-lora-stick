@@ -36,8 +36,8 @@ Two ways to get on the [APRS](https://aprs.fi) map, both for licensed radio amat
 These projects support the same processor and radio chip. They are not tested on this board.
 
 - **[TinyGS](https://tinygs.com):** receive LoRa satellites and share the data. The pins are set in a template, without building firmware. ESP32-S3 with a 433 MHz module.
-- **[ESPHome](https://esphome.io/components/sx126x/):** receive your own wireless sensors in Home Assistant. ESP32-S3 or C3.
-- **[Wireless M-Bus](https://github.com/SzczepanLeon/esphome-components):** read water and heat meters in Home Assistant. ESP32-S3 or C3 with an 868 MHz module. Many meters need a key from the supplier.
+- **Meshtastic with GPS:** XIAO nRF52840 with a GPS module on D6/D7 (the I2C pins). The display and I2C sensors can then not be used. Needs a small change to the pin file.
+- **[RNode](https://github.com/markqvist/RNode_Firmware) for [Reticulum](https://reticulum.network):** an encrypted network that also runs over LoRa. ESP32-S3; the RNode firmware needs a board definition for these pins.
 
 ## What is already on the board
 
@@ -46,9 +46,11 @@ JLCPCB fits these parts. Only the XIAO, the radio, the battery holder and the co
 **Power**
 
 - **TP4056 charger:** charges a 5000 mAh cell in about 6 hours. A XIAO ESP32-S3 alone needs about 55 hours.
+- **Charge LED:** red "CHG" is on while the battery charges.
 - **Slow charging (2N7002):** join two pads with solder to charge at 0.3 A, for a small battery or a weak USB port.
 - **USB and battery switch (AO3401A, SS34):** changes over by itself. The node keeps running during a power cut.
 - **Boost converter (MT3608, 6 A inductor):** a steady 5 V for the 1 W and 2 W radios, also from a nearly empty battery.
+- **Test points:** PWR, 5V0 and PROG are marked next to the parts to measure on.
 - **Seven 47 µF capacitors:** deliver the current peaks when the radio transmits.
 - **5 V input (SS34):** for a separate supply, such as a PoE splitter.
 
@@ -60,6 +62,7 @@ JLCPCB fits these parts. Only the XIAO, the radio, the battery holder and the co
 **Radio and controls**
 
 - **50 Ω antenna line:** clear of the radio module and surrounded by ground, up to the SMA connector.
+- **Automatic receive switch (2N7002):** the radio switches to receive by itself when it stops transmitting. Firmware that only uses DIO2 works too; with MeshCore, Meshtastic and MeshCom nothing changes.
 - **Slide switch and button:** a button for the nRF52840, or battery voltage measurement for the ESP32-S3 and C3.
 
 ## Choose your parts

@@ -46,6 +46,8 @@ The E22-900 modules cover both 868 and 915 MHz. The E22-170 modules (150-170 MHz
 
 DIO2 of the radio switches TXEN. The slide switch selects the function of D0.
 
+**Automatic receive switch:** a 2N7002 on DIO2 pulls RXEN low while the radio transmits, and 100 kΩ pulls it high otherwise. So the radio also receives when D5 is not driven, for example by firmware that only uses DIO2. When the firmware drives D5, as MeshCore, Meshtastic and MeshCom do, D5 always wins and nothing changes.
+
 ## Extra connections
 
 **Two I2C connections (GND, 3V3, SCL, SDA)**<br>
@@ -67,7 +69,9 @@ RST, DIO and CLK only work after filling the four small holes under the XIAO wit
 ## Power
 
 - Use one battery at a time, at least 2000 mAh.
-- Charging: about 0.9 A, plus the charger on the XIAO itself. Join the two pads marked "for slow charge" with solder to get about 0.3 A: for a small battery or a weak supply.
+- Charging: about 0.9 A, plus the charger on the XIAO itself. Join the two pads marked "slow charge" with solder to get about 0.3 A: for a small battery or a weak supply.
+- Red "CHG" LED: on while charging, off when full. It only uses power from USB.
+- Test points: measure on the parts marked PWR (boost input), 5V0 (radio supply) and PROG (about 1.0 V at full charging current).
 - Every battery input has over-discharge, over-charge, over-current, short circuit and reverse polarity protection.
 - JST: pin 1 is plus, as used by Adafruit and SparkFun. The polarity is also printed on the board.
 - 5V IN: 5.5 V maximum.

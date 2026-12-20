@@ -20,7 +20,7 @@
    - the stripe on D1, D2 and D3
    - the position of SW1 and SW2
 
-JLCPCB fits 37 small parts. The XIAO, radio, battery holder and connectors are soldered by hand, see the [build guide](../docs/build.md).
+JLCPCB fits 42 small parts. The XIAO, radio, battery holder and connectors are soldered by hand, see the [build guide](../docs/build.md).
 
 ## Price
 
@@ -28,6 +28,6 @@ Calculated on 20 December 2026, including 21% VAT, without shipping:
 
 | Boards | Total | Each |
 |---|---|---|
-| 5 | €41 | €8.30 |
-| 10 | €51 | €5.13 |
-| 30 | €86 | €2.87 |
+| 5 | €42 | €8.36 |
+| 10 | €52 | €5.18 |
+| 30 | €88 | €2.92 |

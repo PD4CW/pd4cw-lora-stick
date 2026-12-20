@@ -37,7 +37,7 @@ Use good flux and good solder.
    **XIAO, on pins:** cut the pins flush at the bottom. For battery use, add two wires from BAT and GND on the EXT header to the battery pads of the XIAO.
 2. **Radio:** the M22S goes on the inner pads, all other modules on the outer pads. Put Kapton tape over the inner pads before fitting a large module. Never fit two modules.
    Check the [power settings](../firmware/README.md#power-settings) first, especially with an **E22-900M33S**.
-3. **Only for an E22P-868 or E22P-915:** join the two pads marked "for E22P 868/915" with solder, before fitting the OLED. Leave them open for all other modules.
+3. **Only for an E22P-868 or E22P-915:** join the two pads marked "E22P 868/915" with solder, before fitting the OLED. Leave them open for all other modules.
 4. **SMA:** use an iron of 60 W or more and solder top and bottom.
 5. **OLED, headers and JST:** cut the OLED pins flush at the bottom.
 6. **Battery holder:** fit it last.

@@ -29,7 +29,7 @@ Peak current at 5 V, in ampere:
 | Slow charging | 0.6 | 1.4 | 2.2 |
 | Normal charging | 1.25 | 2.0 | 2.8 |
 
-All USB ports together supply 1.2 A on a Pi 4, and 1.6 A on a Pi 5 with a 5 A supply. For slow charging, join the two pads marked "for slow charge" on the stick with solder. Then an M22S works on both, and a 1 W module on a Pi 5. An ESP32-C3 takes about 0.3 A more while charging, because of its own charger.
+All USB ports together supply 1.2 A on a Pi 4, and 1.6 A on a Pi 5 with a 5 A supply. For slow charging, join the two pads marked "slow charge" on the stick with solder. Then an M22S works on both, and a 1 W module on a Pi 5. An ESP32-C3 takes about 0.3 A more while charging, because of its own charger.
 
 If the Pi supplies enough, use a normal USB cable and leave 5V IN empty. In all other cases, power the stick through 5V IN.
 
