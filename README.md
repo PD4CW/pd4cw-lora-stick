@@ -24,6 +24,21 @@ For licensed radio amateurs. Messages, positions and weather data under your own
 
 The network is only a matter of firmware. Flash another one and the same stick joins another mesh on its band. What works today is listed under [Firmware](firmware/README.md).
 
+## LoRa APRS
+
+Two ways to get on the [APRS](https://aprs.fi) map, both for licensed radio amateurs:
+
+- **Through MeshCom:** MeshCom uses the APRS protocol and its server passes your position on to aprs.fi. With a BME280 sensor and Wi-Fi the stick can report as a weather station too.
+- **Direct LoRa APRS on 433.775 MHz:** the open source [iGate and digipeater](https://github.com/richonguzman/LoRa_APRS_iGate) and [tracker](https://github.com/richonguzman/LoRa_APRS_Tracker) by CA2RXU already support the E22-400M30S. They need a small pin file for this board, which is not included yet. Use an ESP32-S3; the tracker also needs a GPS on the DIO and CLK pins.
+
+## More ideas
+
+These projects support the same processor and radio chip. They are not tested on this board.
+
+- **[TinyGS](https://tinygs.com):** receive LoRa satellites and share the data. The pins are set in a template, without building firmware. ESP32-S3 with a 433 MHz module.
+- **[ESPHome](https://esphome.io/components/sx126x/):** receive your own wireless sensors in Home Assistant. ESP32-S3 or C3.
+- **[Wireless M-Bus](https://github.com/SzczepanLeon/esphome-components):** read water and heat meters in Home Assistant. ESP32-S3 or C3 with an 868 MHz module. Many meters need a key from the supplier.
+
 ## What is already on the board
 
 JLCPCB fits these parts. Only the XIAO, the radio, the battery holder and the connectors are left to solder.
