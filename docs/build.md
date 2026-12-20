@@ -1,0 +1,54 @@
+# Build guide
+
+## Parts
+
+The board comes with all small parts fitted: [order it yourself](../production/README.md), or get one from PD4CW for €5. Add these parts yourself. Prices are per piece, including 21% VAT, without shipping (20 December 2026).
+
+- **Processor:** XIAO ESP32-S3 (€8.05), ESP32-C3 (€5.87) or nRF52840 (€11.59)
+- **Radio:** one [Ebyte module](hardware.md#radio-modules). M22S or M30S approx. €8, E22P approx. €10, M33S approx. €13
+- **SMA connector:** Samtec SMA-J-P-H-ST-EM1 (€2.84)
+
+Optional:
+
+- **Battery holder:** Eagle 12BHC217S-GR (€3.99)
+- **Cell:** BAK N21700CG-50E, 5000 mAh, from NKON (€2.49)
+- **Display:** 0.96" I2C OLED, pin order GND-VCC-SCL-SDA (approx. €3)
+- **Headers:** 2.54 mm, 2 × 1x4 and 1 × 1x7 (€0.83)
+- **Battery connector:** JST B2B-PH-K-S (€0.13)
+
+A basic stick (S3, M30S, SMA and the €5 board) costs approx. €24. With battery, holder, display and connectors it is approx. €34.
+
+### 21700 holders that fit
+
+- **Eagle 12BHC217S-GR** (€3.99): drop-in
+- **Keystone 1122** (€8.23): drop-in
+- **MYOUNG BH-21700-B1BJ001** (approx. €1): cut off the plastic pin and place it 0.6 mm away from the BAT holes
+
+## Assembly
+
+Use good flux and good solder.
+
+1. **XIAO, flat**
+   - Tin the battery pads under the XIAO thin and flat, using flux.
+   - Place the XIAO on the board, align it and solder one edge pad on the top side.
+   - Check the position, also the battery pads through the holes at the bottom. Then solder the other edge pads.
+   - Turn the board over, put flux in the **BAT+** and **BAT−** holes and fill them with solder. Hold the tip against the pad and the wall of the hole until the solder flows well. Finish it flat.
+
+   **XIAO, on pins:** cut the pins flush at the bottom. For battery use, add two wires from BAT and GND on the EXT header to the battery pads of the XIAO.
+2. **Radio:** the M22S goes on the inner pads, all other modules on the outer pads. Put Kapton tape over the inner pads before fitting a large module. Never fit two modules.
+   Check the [power settings](../firmware/README.md#power-settings) first, especially with an **E22-900M33S**.
+3. **Only for an E22P-868 or E22P-915:** join the two pads marked "for E22P 868/915" with solder, before fitting the OLED. Leave them open for all other modules.
+4. **SMA:** use an iron of 60 W or more and solder top and bottom.
+5. **OLED, headers and JST:** cut the OLED pins flush at the bottom.
+6. **Battery holder:** fit it last.
+7. **Check** for shorts between 5V and GND, and between BAT and GND.
+8. **Slide switch:** left for nRF52840, right for ESP32-S3 and C3.
+9. **Connect the antenna before the power.** If the board does not start on a new battery, plug in USB once.
+
+## Checking the XIAO battery pads
+
+1. Without power: measure between BAT and GND on the EXT header. There must be no short.
+2. Fit the antenna, connect the battery and plug in USB once. Then disconnect USB and 5V IN.
+3. Measure between 3V3 and GND on the EXT header. If this is about 3.3 V and the XIAO runs, BAT+ is good: on battery this is its only supply.
+4. No 3.3 V, but battery voltage on BAT? Add flux to BAT+ and reheat the hole.
+5. BAT− cannot be measured this way, because it is also connected through the GND edge pad. Check it with a magnifier: the solder must flow smoothly onto the XIAO pad and the wall of the hole.

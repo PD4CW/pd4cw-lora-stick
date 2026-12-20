@@ -1,0 +1,99 @@
+# PD4CW LoRa Stick
+
+A do-it-yourself node for **MeshCore**, **Meshtastic** and **MeshCom**. The board arrives with charger, battery protection, radio power supply and all other small parts already fitted. You add a XIAO processor, an Ebyte radio and an antenna connector.
+
+![PD4CW LoRa Stick](images/banner.png)
+
+The idea started with the [Ikoka Stick by ndoo](https://github.com/ndoo/ikoka-stick-meshtastic-device). Along the way the radio layout, power supply, charger and battery protection were all redesigned, and it became a project of its own.
+
+> **Status: v1.0, not built yet.** The design passes all design rule checks, but the first boards still have to be made and measured. Ordering now is at your own risk.
+
+## One board, three networks
+
+**[MeshCore](https://meshcore.io)**<br>
+Text messages through fixed repeaters. Your own node does not repeat, so the channel stays quiet. Use it as a companion for your phone, a repeater or a room server.<br>
+*nRF52840, ESP32-S3 and ESP32-C3*
+
+**[Meshtastic](https://meshtastic.org)**<br>
+The best known mesh. Messages, positions and sensor data, and every node can help to pass them on.<br>
+*nRF52840 and ESP32-S3*
+
+**[MeshCom](https://icssw.org/en/meshcom/)**<br>
+For licensed radio amateurs. Messages, positions and weather data under your own callsign, with gateways linked through HAMNET or the internet.<br>
+*ESP32-S3*
+
+The network is only a matter of firmware. Flash another one and the same stick joins another mesh on its band. What works today is listed under [Firmware](firmware/README.md).
+
+## What is already on the board
+
+JLCPCB fits these parts. Only the XIAO, the radio, the battery holder and the connectors are left to solder.
+
+**Power**
+
+- **TP4056 charger:** charges a 5000 mAh cell in about 6 hours. A XIAO ESP32-S3 alone needs about 55 hours.
+- **Slow charging (2N7002):** join two pads with solder to charge at 0.3 A, for a small battery or a weak USB port.
+- **USB and battery switch (AO3401A, SS34):** changes over by itself. The node keeps running during a power cut.
+- **Boost converter (MT3608, 6 A inductor):** a steady 5 V for the 1 W and 2 W radios, also from a nearly empty battery.
+- **Seven 47 µF capacitors:** deliver the current peaks when the radio transmits.
+- **5 V input (SS34):** for a separate supply, such as a PoE splitter.
+
+**Protection**
+
+- **Two XB5606AJ chips:** one for the holder, one for the JST and wire connections. They stop at 2.4 V, 4.3 V, 9 A or a short circuit.
+- **Reverse polarity (AO3401A):** battery the wrong way round? Nothing happens.
+
+**Radio and controls**
+
+- **50 Ω antenna line:** clear of the radio module and surrounded by ground, up to the SMA connector.
+- **Slide switch and button:** a button for the nRF52840, or battery voltage measurement for the ESP32-S3 and C3.
+
+## Choose your parts
+
+- **Processor:** Seeed XIAO ESP32-S3, ESP32-C3 or nRF52840
+- **Radio:** Ebyte E22 M22S (160 mW), M30S (1 W), M33S (2 W) or E22P M30S (1 W), for 433, 868 or 915 MHz
+- **Battery:** 21700 cell in a holder, or a battery on JST-PH (2.0 mm) or wires
+- **Extras:** 0.96" OLED, two I2C connections and an expansion header
+
+The board measures 36 × 116 mm and has four grounded M3 holes.
+
+> [!CAUTION]
+> **E22-900M33S (868/915 MHz, 2 W): never use standard firmware on an ESP32-S3 or C3.** It transmits at 22 dBm from the very first start. The limit for this module is **9 dBm**. See [power settings](firmware/README.md#power-settings).
+
+![Versions](images/versions.png)
+
+## Battery life
+
+Days on one 5000 mAh cell, estimated, display off. Quiet mesh: 1% transmit time. Busy mesh: 5%.
+
+| | Quiet | Busy |
+|---|---|---|
+| **nRF + 160 mW** | **14** | **10** |
+| nRF + 1 W | 4.5 | 2.3 |
+| nRF + 2 W | 4 | 1.5 |
+| S3 + 1 W | 2.5 | 1.6 |
+
+## Build one yourself
+
+1. [Order the board](production/README.md): files and settings for JLCPCB
+2. [Buy the parts and solder](docs/build.md): shopping list and steps
+3. [Flash the firmware](firmware/README.md): what works on which processor, and the right power setting
+
+More information:
+
+- [Hardware](docs/hardware.md): modules, pinout, power and limits
+- [Remote management](docs/remote.md): PoE, updates and reset with a Raspberry Pi
+- [Overview (PDF)](docs/PD4CW-LoRa-Stick.pdf): everything in eight pages
+- [Schematic (PDF)](hardware/schematic.pdf) and [KiCad 10 files](hardware)
+
+Questions or ideas? Open an [issue](https://github.com/PD4CW/pd4cw-lora-stick/issues).
+
+![Bottom](images/bottom.png)
+
+## License
+
+© PD4CW, [CC BY-NC-SA 4.0](LICENSE).
+
+- **Allowed:** having boards made for yourself, changing the design, and sharing it with credit to PD4CW under the same license.
+- **Not allowed without permission:** selling boards or using the design commercially.
+
+The firmware variants keep the license of their own project: [MeshCom](firmware/meshcom/LICENSE) (MIT) and Meshtastic (GPL-3.0). The JLCPCB design rules come from [kicad-druid](hardware/LICENSE-kicad-druid.txt) (MIT).

@@ -1,0 +1,77 @@
+# Firmware
+
+**MeshCore**
+
+- nRF52840: ready to flash
+- ESP32-S3 and C3: ready to flash, but not for an E22-900M33S
+
+**Meshtastic**
+
+- nRF52840: the radio works with standard firmware, the display needs a build
+- ESP32-S3: variant in this repository
+- ESP32-C3: not available
+
+**MeshCom**
+
+- ESP32-S3: variant in this repository
+- nRF52840 and ESP32-C3: not available
+
+## Power settings
+
+> [!CAUTION]
+> **The maximum for an E22-900M33S is 9 dBm. Standard firmware for the ESP32-S3 and C3 uses 22 dBm and can destroy the module.**
+
+The power setting only controls the radio chip. The amplifier in the module does the rest: in an E22-900M33S it turns 8 dBm (6 mW) into 33 dBm (2 W). At 22 dBm the amplifier gets 20 times more than the 9 dBm limit. The module has no processor, so it cannot correct this.
+
+| Module | Set to |
+|---|---|
+| E22-400M22S, E22-900M22S | 22 |
+| E22-400M30S | 18 |
+| E22-900M30S | 20 |
+| E22P-433M30S | 12 |
+| E22P-868M30S | 10 |
+| E22P-915M30S | 13 |
+| E22-400M33S | 21 |
+| **E22-900M33S** | **8, never above 9** |
+
+- **M22S:** standard firmware is right.
+- **M30S:** lower the power in the app. A higher value can distort the signal.
+- **E22P-868 and 915:** lower the power in the app. This gives 1 W; at 22 dBm they give about 1.6 and 1.4 W.
+- **E22P-433 and E22-400M33S:** build the firmware with this value. Ebyte gives no values above it.
+- **E22-900M33S:** build with 8 or use a 33 dBm version.
+
+### Building with another power setting
+
+- **nRF52840, MeshCore:** flash the `ikoka_stick_nrf` 33 dBm version for an E22-900M33S. For other modules, change `LORA_TX_POWER` in `variants/ikoka_stick_nrf/platformio.ini`.
+- **ESP32-S3, MeshCore:** change `LORA_TX_POWER=22` in `variants/xiao_s3/platformio.ini`.
+- **ESP32-C3, MeshCore:** the same change in `variants/xiao_c3/platformio.ini`.
+- **nRF52840, Meshtastic, E22-900M33S:** build `seeed_xiao_nrf52840_e22_900m33s`.
+- **ESP32-S3, Meshtastic, E22-900M33S:** build the `-33dbm` environment from this repository.
+- **ESP32-S3, MeshCom:** build the `-E22-400M33S` or `-E22-900M33S` environment from this repository.
+
+Before fitting the module, erase the whole flash, flash the firmware and check the power setting. An old setting can survive a normal update.
+
+## MeshCore
+
+Download from the [MeshCore flasher](https://flasher.meshcore.io) or the [releases](https://github.com/meshcore-dev/MeshCore/releases). Choose `companion_radio_ble` for use with your phone, `repeater` or `room_server`.
+
+- **nRF52840:** `ikoka_stick_nrf_22dbm` (M22S), `_30dbm` (M30S) or `_33dbm` (E22-900M33S)
+- **ESP32-S3:** `Xiao_S3`. This is not the same as `Xiao_S3_WIO`.
+- **ESP32-C3:** `Xiao_C3`
+
+The display works on the nRF52840 and, in the companion version, on the ESP32-S3. The ESP32-C3 version does not use it.
+
+## Meshtastic
+
+- **nRF52840:** the Seeed XIAO nRF52840 Kit version runs the radio with an M22S or M30S. Build the `kit_i2c` version for the display and button.
+- **ESP32-S3:** copy [pd4cw-lora-stick-s3](meshtastic/pd4cw-lora-stick-s3) to `variants/esp32s3/diy/`. Use the standard environment for the M22S or `-30dbm` for the M30S. Not compiled or tested yet.
+
+## MeshCom
+
+- **ESP32-S3:** copy [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) to `variants/`. It compiles, but has not been tested on a board yet.
+
+## E22P
+
+**868 and 915:** join the two pads marked "for E22P 868/915" with solder. Pin 6 of these modules is an enable pin that must stay high, but standard firmware pulls this line low during transmit. The solder bridge keeps it high.
+
+**433:** leave the pads open. This version works like a normal E22. The English PDF manual swaps the names of pins 6 and 7; the Ebyte product page shows the right order.
