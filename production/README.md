@@ -16,8 +16,8 @@
 3. Switch on **PCB Assembly**: Economic, top side.
 4. Upload the BOM and CPL files.
 5. Check the placement preview before paying:
-   - pin 1 of U3, U4, U5, U7, Q1, Q2 and Q3
-   - the stripe on D1, D2 and D3
+   - pin 1 of U3, U4, U5, U7, Q1, Q2, Q3 and Q4
+   - the stripe on D1, D2 and D3, and on LED1 (cathode towards U4)
    - the position of SW1 and SW2
 
 JLCPCB fits 42 small parts. The XIAO, radio, battery holder and connectors are soldered by hand, see the [build guide](../docs/build.md).
