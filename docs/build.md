@@ -2,10 +2,14 @@
 
 ## Parts
 
-The board comes with all small parts fitted: [order it yourself](../production/README.md), or get one from PD4CW. Add these parts yourself. Prices are per piece, including 21% VAT, without shipping (20 December 2026).
+The board comes with all small parts fitted: [order it yourself](../production/README.md), or get one from PD4CW. Add these parts yourself. Prices are per piece, including 21% VAT, without shipping (December 2026).
 
 - **Processor:** XIAO ESP32-S3 (€8.05), ESP32-C3 (€5.87) or nRF52840 (€11.59)
-- **Radio:** one [Ebyte module](hardware.md#radio-modules). M22S or M30S approx. €8, E22P approx. €10, M33S approx. €13
+- **Radio:** one Ebyte module, see [which radio](hardware.md#which-xiao-and-which-radio). EBYTE Official Store on AliExpress, December 2026:
+  - E22-400M22S €5.49, E22-900M22S €6.09 (160 mW)
+  - E22-400M30S €6.49, E22-900M30S €8.59 (1 W)
+  - E22-400M33S €14.19, E22-900M33S €14.19 (2 W)
+  - E22P-433M30S €11.99, E22P-868M30S €11.99 (1 W)
 - **SMA connector:** Samtec SMA-J-P-H-ST-EM1 (€2.84)
 
 Optional:
@@ -16,13 +20,12 @@ Optional:
 - **Headers:** 2.54 mm, 2 × 1x4 and 1 × 1x7 (€0.83)
 - **Battery connector:** JST B2B-PH-K-S (€0.13)
 
-Without the board, a basic stick (S3, M30S, SMA) costs approx. €19. With battery, holder, display and connectors it is approx. €29.
+Without the board, a basic stick (S3, E22-900M30S, SMA) costs approx. €19. With battery, holder, display and connectors it is approx. €30.
 
 ### 21700 holders that fit
 
 - **Eagle 12BHC217S-GR** (€3.99): drop-in
 - **Keystone 1122** (€8.23): drop-in
-- **MYOUNG BH-21700-B1BJ001** (approx. €1): cut off the plastic pin and place it 0.6 mm away from the BAT holes
 
 ## Assembly
 

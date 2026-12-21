@@ -20,4 +20,4 @@
    - the stripe on D1, D2 and D3, and on LED1 (cathode towards U4)
    - the position of SW1 and SW2
 
-JLCPCB fits 42 small parts. The XIAO, radio, battery holder and connectors are soldered by hand, see the [build guide](../docs/build.md).
+JLCPCB fits 43 small parts. The XIAO, radio, battery holder and connectors are soldered by hand, see the [build guide](../docs/build.md).

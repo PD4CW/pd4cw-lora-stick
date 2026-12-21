@@ -1,5 +1,44 @@
 # Hardware
 
+## Which XIAO and which radio?
+
+### Quick choice
+
+| Use | XIAO | Radio |
+|---|---|---|
+| Battery node, longest life | nRF52840 | E22-900M22S |
+| MeshCore or Meshtastic, more range | nRF52840 or S3 | E22-900M30S |
+| MeshCom or LoRa APRS | ESP32-S3 | E22-400M30S |
+| Fixed repeater on a busy site | as above | E22P M30S |
+
+### XIAO
+
+- **nRF52840:** uses the least power: about 2 weeks on one 5000 mAh cell with an M22S. MeshCore ready to flash. Meshtastic works; the display needs a build. No MeshCom.
+- **ESP32-S3:** Wi-Fi, and the only one with firmware for all three networks. MeshCore ready to flash; Meshtastic and MeshCom variants in this repository. Choose this one for MeshCom.
+- **ESP32-C3:** the cheapest. MeshCore only, without display.
+- **ESP32-C6:** fits, but there is no firmware for it.
+
+Other combinations may work with your own firmware, but are not supported here. See [firmware](../firmware/README.md).
+
+### Radio: frequency
+
+- **433 MHz (E22-400, E22P-433):** MeshCom and LoRa APRS (433.775 MHz). Amateur radio licence needed.
+- **868 MHz (E22-900, E22P-868):** MeshCore and Meshtastic in Europe.
+- **915 MHz (E22-900, E22P-915):** MeshCore and Meshtastic in the Americas and Australia.
+
+### Radio: power
+
+- **M22S, 160 mW:** lowest power use; inner pads, powered from the XIAO.
+- **M30S, 1 W:** the standard choice.
+- **M33S, 2 W:** most range; use 5V IN. For the E22-900M33S: never above 9 dBm setting (see below).
+- **E22P M30S, 1 W:** extra receive amplifier and protection against static discharge, narrower band. For a fixed repeater on a good location. On 868 and 915 MHz, join the "E22P 868/915" pads.
+
+### Do not buy
+
+- **E22-xxxT…** (for example E22-900T30S): a module with its own processor and a serial interface
+- **E22-xxxMM22S:** a smaller module with a different pinout
+- **E220-…:** a different LoRa chip (LLCC68)
+
 ## Radio modules
 
 Power setting in dBm: for full output, and the maximum.
@@ -69,7 +108,7 @@ RST, DIO and CLK only work after filling the four small holes under the XIAO wit
 ## Power
 
 - Use one battery at a time, at least 2000 mAh.
-- Charging: about 0.9 A, plus the charger on the XIAO itself. Join the two pads marked "slow charge" with solder to get about 0.3 A: for a small battery or a weak supply.
+- Charging: about 1 A, plus the charger on the XIAO itself. Join the two pads marked "slow charge" with solder to get about 0.3 A: for a small battery or a weak supply.
 - Red "CHG" LED: on while charging, off when full. It only uses power from USB.
 - Test points: measure on the parts marked PWR (boost input) and 5V0 (radio supply).
 - Every battery input has over-discharge, over-charge, over-current, short circuit and reverse polarity protection.
