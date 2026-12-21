@@ -1,7 +1,7 @@
 # Ordering the board
 
 > [!WARNING]
-> The first boards have not been built yet. Ordering now is at your own risk.
+> The first boards are being produced, but have not yet been fully tested. Ordering now is at your own risk. Will also be available through PD4CW when tested and approved.
 
 ## Files
 
