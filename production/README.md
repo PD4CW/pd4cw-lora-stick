@@ -12,7 +12,7 @@
 ## Settings at JLCPCB
 
 1. Upload `gerbers.zip`.
-2. Choose 2 layers, 1.6 mm, 1 oz copper and HASL or ENIG finish. Every color works; purple is shown in the pictures.
+2. Choose 2 layers, 1.6 mm, 1 oz copper and HASL or ENIG finish. Every color works; the pictures show green with ENIG.
 3. Switch on **PCB Assembly**: Economic, top side.
 4. Upload the BOM and CPL files.
 5. Check the placement preview before paying:

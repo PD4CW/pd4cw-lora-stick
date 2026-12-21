@@ -71,10 +71,12 @@ RST, DIO and CLK only work after filling the four small holes under the XIAO wit
 - Use one battery at a time, at least 2000 mAh.
 - Charging: about 0.9 A, plus the charger on the XIAO itself. Join the two pads marked "slow charge" with solder to get about 0.3 A: for a small battery or a weak supply.
 - Red "CHG" LED: on while charging, off when full. It only uses power from USB.
-- Test points: measure on the parts marked PWR (boost input), 5V0 (radio supply) and PROG (about 1.0 V at full charging current).
+- Test points: measure on the parts marked PWR (boost input) and 5V0 (radio supply).
 - Every battery input has over-discharge, over-charge, over-current, short circuit and reverse polarity protection.
 - JST: pin 1 is plus, as used by Adafruit and SparkFun. The polarity is also printed on the board.
-- 5V IN: 5.5 V maximum.
+- 5V IN: 5.5 V maximum; 5.25 V maximum while USB is also connected to a computer.
+- E22-900M33S (2 W): power it from 5V IN or a charger. A computer USB port or a nearly empty battery cannot supply enough.
+- Flashing on a computer with a battery that is charging: if the computer drops the USB connection, join "slow charge" or use a powered USB hub.
 - The M3 holes are connected to ground. In a metal enclosure, Wi-Fi and Bluetooth need an antenna outside the case.
 - Outdoor antenna: use a surge protector in the cable.
 

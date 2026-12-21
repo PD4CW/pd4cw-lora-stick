@@ -49,8 +49,8 @@ JLCPCB fits these parts. Only the XIAO, the radio, the battery holder and the co
 - **Charge LED:** red "CHG" is on while the battery charges.
 - **Slow charging (2N7002):** join two pads with solder to charge at 0.3 A, for a small battery or a weak USB port.
 - **USB and battery switch (AO3401A, SS34):** changes over by itself. The node keeps running during a power cut.
-- **Boost converter (MT3608, 6 A inductor):** a steady 5 V for the 1 W and 2 W radios, also from a nearly empty battery.
-- **Test points:** PWR, 5V0 and PROG are marked next to the parts to measure on.
+- **Boost converter (MT3608, 6 A inductor):** a steady 5 V for the 1 W and 2 W radios, also from a nearly empty battery (for the E22-900M33S, use 5V IN).
+- **Test points:** PWR and 5V0 are marked next to the parts to measure on.
 - **Seven 47 µF capacitors:** deliver the current peaks when the radio transmits.
 - **5 V input (SS34):** for a separate supply, such as a PoE splitter.
 
