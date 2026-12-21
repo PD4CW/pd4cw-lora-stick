@@ -6,7 +6,7 @@ A do-it-yourself node for **MeshCore**, **Meshtastic** and **MeshCom**. The boar
 
 The idea started with the [Ikoka Stick by ndoo](https://github.com/ndoo/ikoka-stick-meshtastic-device). Along the way the radio layout, power supply, charger and battery protection were all redesigned, and it became a project of its own.
 
-> **Status: v1.0, is now being produced.** The design passes all design rule checks, but the first boards still have to be made and measured. Ordering now is at your own risk.
+> **Status: v1.0, is now being produced.** The design passes all design rule checks, but ordering now is at your own risk. Will also be available through PD4CW when the board passes all tests.
 
 ## One board, three networks
 
