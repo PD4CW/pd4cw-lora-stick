@@ -2,7 +2,7 @@
 
 ## Parts
 
-The board comes with all small parts fitted: [order it yourself](../production/README.md), or get one from PD4CW for €5. Add these parts yourself. Prices are per piece, including 21% VAT, without shipping (20 December 2026).
+The board comes with all small parts fitted: [order it yourself](../production/README.md), or get one from PD4CW. Add these parts yourself. Prices are per piece, including 21% VAT, without shipping (20 December 2026).
 
 - **Processor:** XIAO ESP32-S3 (€8.05), ESP32-C3 (€5.87) or nRF52840 (€11.59)
 - **Radio:** one [Ebyte module](hardware.md#radio-modules). M22S or M30S approx. €8, E22P approx. €10, M33S approx. €13
@@ -16,7 +16,7 @@ Optional:
 - **Headers:** 2.54 mm, 2 × 1x4 and 1 × 1x7 (€0.83)
 - **Battery connector:** JST B2B-PH-K-S (€0.13)
 
-A basic stick (S3, M30S, SMA and the €5 board) costs approx. €24. With battery, holder, display and connectors it is approx. €34.
+Without the board, a basic stick (S3, M30S, SMA) costs approx. €19. With battery, holder, display and connectors it is approx. €29.
 
 ### 21700 holders that fit
 
