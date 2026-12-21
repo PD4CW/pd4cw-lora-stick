@@ -1,44 +1,5 @@
 # Hardware
 
-## Which XIAO and which radio?
-
-### Quick choice
-
-| Use | XIAO | Radio |
-|---|---|---|
-| Battery node, longest life | nRF52840 | E22-900M22S |
-| MeshCore or Meshtastic, more range | nRF52840 or S3 | E22-900M30S |
-| MeshCom or LoRa APRS | ESP32-S3 | E22-400M30S |
-| Fixed repeater on a busy site | as above | E22P M30S |
-
-### XIAO
-
-- **nRF52840:** uses the least power: about 2 weeks on one 5000 mAh cell with an M22S. MeshCore ready to flash. Meshtastic works; the display needs a build. No MeshCom.
-- **ESP32-S3:** Wi-Fi, and the only one with firmware for all three networks. MeshCore ready to flash; Meshtastic and MeshCom variants in this repository. Choose this one for MeshCom.
-- **ESP32-C3:** the cheapest. MeshCore only, without display.
-- **ESP32-C6:** fits, but there is no firmware for it.
-
-Other combinations may work with your own firmware, but are not supported here. See [firmware](../firmware/README.md).
-
-### Radio: frequency
-
-- **433 MHz (E22-400, E22P-433):** MeshCom and LoRa APRS (433.775 MHz). Amateur radio licence needed.
-- **868 MHz (E22-900, E22P-868):** MeshCore and Meshtastic in Europe.
-- **915 MHz (E22-900, E22P-915):** MeshCore and Meshtastic in the Americas and Australia.
-
-### Radio: power
-
-- **M22S, 160 mW:** lowest power use; inner pads, powered from the XIAO.
-- **M30S, 1 W:** the standard choice.
-- **M33S, 2 W:** most range; use 5V IN. For the E22-900M33S: never above 9 dBm setting (see below).
-- **E22P M30S, 1 W:** extra receive amplifier and protection against static discharge, narrower band. For a fixed repeater on a good location. On 868 and 915 MHz, join the "E22P 868/915" pads.
-
-### Do not buy
-
-- **E22-xxxT…** (for example E22-900T30S): a module with its own processor and a serial interface
-- **E22-xxxMM22S:** a smaller module with a different pinout
-- **E220-…:** a different LoRa chip (LLCC68)
-
 ## Radio modules
 
 Power setting in dBm: for full output, and the maximum.
@@ -66,7 +27,7 @@ The settings come from the power charts in the Ebyte manuals: [E22](https://www.
 
 ### E22 or E22P?
 
-Both give 1 W with the same footprint. The E22P has an extra receive amplifier and protection against static discharge, so it suits a repeater on a good location. The E22 uses less power while receiving (14 instead of 18 mA), costs less and covers a wider band. The E22P only covers 429-440, 863-873 or 902-928 MHz. For most sticks, the E22 is the better choice.
+Both give 1 W with the same footprint. The E22P has an extra receive amplifier and protection against static discharge (not tested yet). The E22 uses less power while receiving (14 instead of 18 mA), costs less and covers a wider band. The E22P only covers 429-440, 863-873 or 902-928 MHz. For most sticks, the E22 is the better choice.
 
 The E22-900 modules cover both 868 and 915 MHz. The E22-170 modules (150-170 MHz) have the same footprint, but need their own firmware settings and, in most countries, a licence.
 

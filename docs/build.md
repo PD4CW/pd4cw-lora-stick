@@ -1,11 +1,49 @@
 # Build guide
 
+## Which XIAO and which radio?
+
+### Quick choice
+
+| Use | XIAO | Radio |
+|---|---|---|
+| Battery node, longest life | nRF52840 | E22-900M22S |
+| MeshCore or Meshtastic, more range | nRF52840 or S3 | E22-900M30S |
+| MeshCom or LoRa APRS | ESP32-S3 | E22-400M30S |
+
+### XIAO
+
+- **nRF52840:** uses the least power: about 2 weeks on one 5000 mAh cell with an M22S. MeshCore ready to flash. Meshtastic works; the display needs a build. No MeshCom.
+- **ESP32-S3:** Wi-Fi, and the only one with firmware for all three networks. MeshCore ready to flash; Meshtastic and MeshCom variants in this repository. Choose this one for MeshCom.
+- **ESP32-C3:** the cheapest. MeshCore only, without display.
+- **ESP32-C6:** fits, but there is no firmware for it.
+
+Other combinations may work with your own firmware, but are not supported here. See [firmware](../firmware/README.md).
+
+### Radio: frequency
+
+- **433 MHz (E22-400, E22P-433):** MeshCom and LoRa APRS (433.775 MHz). Amateur radio licence needed.
+- **868 MHz (E22-900, E22P-868):** MeshCore and Meshtastic in Europe.
+- **915 MHz (E22-900, E22P-915):** MeshCore and Meshtastic in the Americas and Australia.
+
+### Radio: power
+
+- **M22S, 160 mW:** lowest power use; inner pads, powered from the XIAO.
+- **M30S, 1 W:** the standard choice.
+- **M33S, 2 W:** most range; use 5V IN. For the E22-900M33S: never above 9 dBm setting (see below).
+- **E22P M30S, 1 W:** extra receive amplifier and protection against static discharge, narrower band. Not tested yet. On 868 and 915 MHz, join the "E22P 868/915" pads.
+
+### Do not buy
+
+- **E22-xxxT…** (for example E22-900T30S): a module with its own processor and a serial interface
+- **E22-xxxMM22S:** a smaller module with a different pinout
+- **E220-…:** a different LoRa chip (LLCC68)
+
 ## Parts
 
 The board comes with all small parts fitted: [order it yourself](../production/README.md), or get one from PD4CW. Add these parts yourself. Prices are per piece, including 21% VAT, without shipping (December 2026).
 
 - **Processor:** XIAO ESP32-S3 (€8.05), ESP32-C3 (€5.87) or nRF52840 (€11.59)
-- **Radio:** one Ebyte module, see [which radio](hardware.md#which-xiao-and-which-radio). EBYTE Official Store on AliExpress, December 2026:
+- **Radio:** one Ebyte module, see [which radio](#which-xiao-and-which-radio). EBYTE Official Store on AliExpress, December 2026:
   - E22-400M22S €5.49, E22-900M22S €6.09 (160 mW)
   - E22-400M30S €6.49, E22-900M30S €8.59 (1 W)
   - E22-400M33S €14.19, E22-900M33S €14.19 (2 W)

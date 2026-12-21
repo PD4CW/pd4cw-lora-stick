@@ -72,7 +72,7 @@ JLCPCB fits these parts. Only the XIAO, the radio, the battery holder and the co
 - **Battery:** 21700 cell in a holder, or a battery on JST-PH (2.0 mm) or wires
 - **Extras:** 0.96" OLED, two I2C connections and an expansion header
 
-Which XIAO and which radio for your network: see the [quick choice](docs/hardware.md#which-xiao-and-which-radio).
+Which XIAO and which radio for your network: see the [quick choice](docs/build.md#which-xiao-and-which-radio).
 
 The board measures 36 × 116 mm and has four grounded M3 holes.
 
