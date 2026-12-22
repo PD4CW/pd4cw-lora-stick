@@ -41,11 +41,11 @@ These projects support the same processor and radio chip. They are not tested on
 
 ## What is already on the board
 
-JLCPCB fits these parts. Only the XIAO, the radio, the battery holder and the connectors are left to solder.
+JLCPCB fits these parts. Only the XIAO, the radio, and the SMA connector left to solder.
 
 **Power**
 
-- **TP4056 charger:** charges a 5000 mAh cell in about 6 hours. A XIAO ESP32-S3 alone needs about 55 hours.
+- **TP4056 charger:** charges a 5000 mAh cell in about 6 hours. A XIAO ESP32-S3 alone would need about 55 hours.
 - **Charge LED:** red "CHG" is on while the battery charges.
 - **Slow charging (2N7002):** join two pads with solder to charge at 0.3 A, for a small battery or a weak USB port.
 - **USB and battery switch (AO3401A, SS34):** changes over by itself. The node keeps running during a power cut.
