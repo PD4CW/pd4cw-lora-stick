@@ -65,6 +65,8 @@ JLCPCB fits these parts. Only the XIAO, the radio, and the SMA connector left to
 - **Automatic receive switch (2N7002):** the radio switches to receive by itself when it stops transmitting. Firmware that only uses DIO2 works too; with MeshCore, Meshtastic and MeshCom nothing changes.
 - **Slide switch and button:** a button for the nRF52840, or battery voltage measurement for the ESP32-S3 and C3.
 
+![What is where on the board: top side](images/overview.png)
+
 ## Choose your parts
 
 - **Processor:** Seeed XIAO ESP32-S3, ESP32-C3 or nRF52840
