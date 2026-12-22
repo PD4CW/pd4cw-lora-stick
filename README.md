@@ -56,7 +56,7 @@ JLCPCB fits these parts. Only the XIAO, the radio, and the SMA connector left to
 
 **Protection**
 
-- **Two XySemi XB5606AJ on board:** (separate chip for the holder and for the JST/wire input): overcharge, over-discharge, over-current and short-circuit protection. After deep discharge, plug in USB once to wake it. They stop at 2.4 V, 4.3 V, 9 A or a short circuit.
+- **Two XySemi XB5606AJ on board** (separate chip for the holder and for the JST/wire input): overcharge, over-discharge, over-current and short-circuit protection. After deep discharge, plug in USB once to wake it. They stop at 2.4 V, 4.3 V, 9 A or a short circuit.
 - **Reverse polarity (AO3401A):** battery the wrong way round? Nothing happens.
 
 **Radio and controls**
