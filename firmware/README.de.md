@@ -1,4 +1,4 @@
-[Nederlands](README.nl.md) · [English](README.md) · **Deutsch**
+### [Nederlands](README.nl.md) · [English](README.md) · **Deutsch**
 
 # Firmware
 

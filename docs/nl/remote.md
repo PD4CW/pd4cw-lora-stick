@@ -1,4 +1,4 @@
-**Nederlands** · [English](../remote.md) · [Deutsch](../de/remote.md)
+### **Nederlands** · [English](../remote.md) · [Deutsch](../de/remote.md)
 
 # Beheer op afstand met PoE en een Raspberry Pi
 

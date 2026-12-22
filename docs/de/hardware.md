@@ -1,4 +1,4 @@
-[Nederlands](../nl/hardware.md) · [English](../hardware.md) · **Deutsch**
+### [Nederlands](../nl/hardware.md) · [English](../hardware.md) · **Deutsch**
 
 # Hardware
 

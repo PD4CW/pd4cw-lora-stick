@@ -1,4 +1,4 @@
-**Nederlands** · [English](../build.md) · [Deutsch](../de/build.md)
+### **Nederlands** · [English](../build.md) · [Deutsch](../de/build.md)
 
 # Bouwhandleiding
 

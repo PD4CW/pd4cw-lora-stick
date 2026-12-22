@@ -1,4 +1,4 @@
-[Nederlands](README.nl.md) · **English** · [Deutsch](README.de.md)
+### [Nederlands](README.nl.md) · **English** · [Deutsch](README.de.md)
 
 # PD4CW LoRa Stick
 

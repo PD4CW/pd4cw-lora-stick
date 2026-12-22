@@ -1,4 +1,4 @@
-[Nederlands](nl/build.md) · **English** · [Deutsch](de/build.md)
+### [Nederlands](nl/build.md) · **English** · [Deutsch](de/build.md)
 
 # Build guide
 
