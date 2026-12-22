@@ -104,7 +104,7 @@ More information:
 
 - [Hardware](docs/hardware.md): modules, pinout, power and limits
 - [Remote management](docs/remote.md): PoE, updates and reset with a Raspberry Pi
-- [Overview (PDF)](docs/PD4CW-LoRa-Stick.pdf): everything in eight pages
+- [Overview (PDF)](docs/PD4CW-LoRa-Stick.pdf): everything in eleven pages
 - [Schematic (PDF)](hardware/schematic.pdf) and [KiCad 10 files](hardware)
 
 Questions or ideas? Open an [issue](https://github.com/PD4CW/pd4cw-lora-stick/issues).

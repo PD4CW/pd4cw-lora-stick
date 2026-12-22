@@ -73,12 +73,6 @@ RST, DIO and CLK only work after filling the four small holes under the XIAO wit
 - Red "CHG" LED: on while charging, off when full. It only uses power from USB.
 - Test points: measure on the parts marked PWR (boost input) and 5V0 (radio supply).
 - Every battery input has over-discharge, over-charge, over-current, short circuit and reverse polarity protection.
-- Empty battery and solar (calculated from datasheets and the stock firmware code, not measured yet):
-  - The protection disconnects the cell at about 2.4 V and switches it back on by itself as soon as a charger or solar panel (5 V, 2 A) is connected. You do not need to unplug anything.
-  - Stock MeshCore and MeshCom firmware do nothing special on a low battery. The **nRF52840** version keeps running until the protection disconnects (its brownout level is 1.6 V, the battery side is cut at 2.4 V). With a 1 W radio, transmitting stops a little earlier (about 2.5 to 2.8 V resting cell voltage); the stick keeps receiving.
-  - The **ESP32 XIAOs (S3, C3)** can reset repeatedly while transmitting in the last few percent of the battery (their brownout level is about 2.4 to 2.5 V), until the protection disconnects.
-  - A recovering deeply discharged cell charges slowly at first (about 0.1 A below 2.9 V).
-  - "Almost empty" is the last few percent of a 5000 mAh cell (from the cell's discharge curve): about 16 % left at 3.3 V, 9 % at 3.1 V (the M22S gets weaker), 6 to 4 % at 3.0 to 2.9 V (ESP32 resets while transmitting), 2 % at 2.8 V (the boost cannot give 1 W any more on an old or cold cell). In the cold it happens earlier.
 - JST: pin 1 is plus, as used by Adafruit and SparkFun. The polarity is also printed on the board.
 - 5V IN: 5.5 V maximum; 5.25 V maximum while USB is also connected to a computer. Standard USB chargers give 5 V and are fine. A bare solar panel (often 6 to 8 V or more when the sun shines), a 9 V or 12 V adapter or a car battery can damage the board: use a panel with a 5 V regulator or a USB solar charger. The stick also works on 5V IN alone, without USB and without a battery.
 - The 160 mW M22S runs from the 3.3 V of the XIAO, never from the 5 V boost. The 1 W and 2 W radios run from the boost.
@@ -88,6 +82,16 @@ RST, DIO and CLK only work after filling the four small holes under the XIAO wit
 - Outdoor antenna: use a surge protector in the cable.
 
 Follow the rules for power, duty cycle and frequency in your country.
+
+## Empty battery and solar
+
+Calculated from datasheets and the stock firmware code, not measured yet.
+
+- The protection disconnects the cell at about 2.4 V and switches it back on by itself as soon as a charger or solar panel (5 V, 2 A) is connected. You do not need to unplug anything.
+- Stock MeshCore and MeshCom firmware do nothing special on a low battery. The **nRF52840** keeps running until the protection disconnects (brownout 1.6 V, battery cut at 2.4 V). With a 1 W radio, transmitting stops a little earlier (about 2.5 to 2.8 V resting cell voltage); the stick keeps receiving.
+- The **ESP32 XIAOs (S3, C3)** can reset repeatedly while transmitting in the last few percent (brownout about 2.4 to 2.5 V), until the protection disconnects.
+- A deeply discharged cell charges slowly at first (about 0.1 A below 2.9 V).
+- Last few percent of a 5000 mAh cell: about 16 % left at 3.3 V, 9 % at 3.1 V (the M22S gets weaker), 6 to 4 % at 3.0 to 2.9 V (ESP32 resets while transmitting), 2 % at 2.8 V (the boost cannot give 1 W on an old or cold cell).
 
 ## Schematic
 
