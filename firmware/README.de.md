@@ -1,0 +1,79 @@
+[Nederlands](README.nl.md) · [English](README.md) · **Deutsch**
+
+# Firmware
+
+**MeshCore**
+
+- nRF52840: sofort flashbar
+- ESP32-S3 und C3: sofort flashbar, aber nicht für einen E22-900M33S
+
+**Meshtastic**
+
+- nRF52840: das Funkmodul funktioniert mit der Standard-Firmware, für das Display ist ein Build nötig
+- ESP32-S3: Variante in diesem Repository
+- ESP32-C3: nicht verfügbar
+
+**MeshCom**
+
+- ESP32-S3: Variante in diesem Repository
+- nRF52840 und ESP32-C3: nicht verfügbar
+
+## Leistungseinstellungen
+
+> [!CAUTION]
+> **Das Maximum für einen E22-900M33S beträgt 9 dBm. Standard-Firmware für den ESP32-S3 und C3 nutzt 22 dBm und kann das Modul zerstören.**
+
+Die Leistungseinstellung steuert nur den Funkchip. Den Rest erledigt der Verstärker im Modul: im E22-900M33S macht er aus 8 dBm (6 mW) 33 dBm (2 W). Bei 22 dBm bekommt der Verstärker 20-mal mehr als an der Grenze von 9 dBm. Das Modul hat keinen Prozessor und kann das nicht korrigieren.
+
+| Modul | Einstellen auf |
+|---|---|
+| E22-400M22S, E22-900M22S | 22 |
+| E22-400M30S | 18 |
+| E22-900M30S | 20 |
+| E22P-433M30S | 12 |
+| E22P-868M30S | 10 |
+| E22P-915M30S | 13 |
+| E22-400M33S | 21 |
+| **E22-900M33S** | **8, niemals über 9** |
+
+- **M22S:** die Standard-Firmware ist richtig.
+- **M30S:** senke die Leistung in der App. Ein höherer Wert kann das Signal verzerren.
+- **E22P-868 und 915:** senke die Leistung in der App. Das ergibt 1 W; bei 22 dBm liefern sie etwa 1,6 und 1,4 W.
+- **E22P-433 und E22-400M33S:** baue die Firmware mit diesem Wert. Ebyte nennt keine höheren Werte.
+- **E22-900M33S:** baue mit 8 oder nutze eine 33-dBm-Version.
+
+### Mit anderer Leistungseinstellung bauen
+
+- **nRF52840, MeshCore:** flashe die `ikoka_stick_nrf`-33-dBm-Version für einen E22-900M33S. Für andere Module ändere `LORA_TX_POWER` in `variants/ikoka_stick_nrf/platformio.ini`.
+- **ESP32-S3, MeshCore:** ändere `LORA_TX_POWER=22` in `variants/xiao_s3/platformio.ini`.
+- **ESP32-C3, MeshCore:** dieselbe Änderung in `variants/xiao_c3/platformio.ini`.
+- **nRF52840, Meshtastic, E22-900M33S:** baue `seeed_xiao_nrf52840_e22_900m33s`.
+- **ESP32-S3, Meshtastic, E22-900M33S:** baue die Umgebung `-33dbm` aus diesem Repository.
+- **ESP32-S3, MeshCom:** baue die Umgebung `-E22-400M33S` oder `-E22-900M33S` aus diesem Repository.
+
+Lösche vor dem Einsetzen des Moduls den gesamten Flash, flashe die Firmware und prüfe die Leistungseinstellung. Eine alte Einstellung kann ein normales Update überstehen.
+
+## MeshCore
+
+Lade vom [MeshCore-Flasher](https://flasher.meshcore.io) oder von den [Releases](https://github.com/meshcore-dev/MeshCore/releases) herunter. Wähle `companion_radio_ble` für die Nutzung mit dem Smartphone, `repeater` oder `room_server`.
+
+- **nRF52840:** `ikoka_stick_nrf_22dbm` (M22S), `_30dbm` (M30S) oder `_33dbm` (E22-900M33S)
+- **ESP32-S3:** `Xiao_S3`. Das ist nicht dasselbe wie `Xiao_S3_WIO`.
+- **ESP32-C3:** `Xiao_C3`
+
+Das Display funktioniert auf dem nRF52840 und, in der Companion-Version, auf dem ESP32-S3. Die ESP32-C3-Version nutzt es nicht.
+
+## Meshtastic
+
+- **nRF52840:** die Version Seeed XIAO nRF52840 Kit betreibt das Funkmodul mit einem M22S oder M30S. Baue die Version `kit_i2c` für Display und Taster.
+- **ESP32-S3:** kopiere [pd4cw-lora-stick-s3](meshtastic/pd4cw-lora-stick-s3) nach `variants/esp32s3/diy/`. Nutze die Standardumgebung für den M22S oder `-30dbm` für den M30S. Noch nicht kompiliert oder getestet.
+
+## MeshCom
+
+- **ESP32-S3:** kopiere [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) nach `variants/`. Sie lässt sich kompilieren, wurde aber noch nicht auf einer Platine getestet.
+
+## E22P
+
+**868 und 915:** verbinde die zwei mit „E22P 868/915“ beschrifteten Pads mit Lötzinn. Pin 6 dieser Module ist ein Enable-Pin, der high bleiben muss, aber Standard-Firmware zieht diese Leitung beim Senden nach unten. Die Lötbrücke hält ihn high.
+
+**433:** lass die Pads offen. Diese Version arbeitet wie ein normaler E22. Das englische PDF-Handbuch vertauscht die Namen von Pin 6 und 7; die Ebyte-Produktseite zeigt die richtige Reihenfolge.

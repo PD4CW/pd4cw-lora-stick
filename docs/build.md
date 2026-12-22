@@ -1,3 +1,5 @@
+[Nederlands](nl/build.md) · **English** · [Deutsch](de/build.md)
+
 # Build guide
 
 ## Which XIAO and which radio?

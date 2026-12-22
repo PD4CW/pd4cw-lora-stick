@@ -1,3 +1,5 @@
+[Nederlands](README.nl.md) · **English** · [Deutsch](README.de.md)
+
 # Ordering the board
 
 > [!WARNING]
