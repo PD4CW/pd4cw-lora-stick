@@ -15,7 +15,7 @@
 
 **MeshCom**
 
-- ESP32-S3: Variante in diesem Repository
+- ESP32-S3: [aus dem Browser installieren](https://pd4cw.github.io/pd4cw-lora-stick/flash/) (jetzt das E22-400M30S, weitere Module folgen)
 - nRF52840 und ESP32-C3: nicht verfügbar
 
 ## Leistungseinstellungen
@@ -49,7 +49,7 @@ Die Leistungseinstellung steuert nur den Funkchip. Den Rest erledigt der Verstä
 - **ESP32-C3, MeshCore:** dieselbe Änderung in `variants/xiao_c3/platformio.ini`.
 - **nRF52840, Meshtastic, E22-900M33S:** baue `seeed_xiao_nrf52840_e22_900m33s`.
 - **ESP32-S3, Meshtastic, E22-900M33S:** baue die Umgebung `-33dbm` aus diesem Repository.
-- **ESP32-S3, MeshCom:** baue die Umgebung `-E22-400M33S` oder `-E22-900M33S` aus diesem Repository.
+- **ESP32-S3, MeshCom:** der [Browser-Installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/) hat das E22-400M30S mit der richtigen Einstellung; weitere Module folgen.
 
 Lösche vor dem Einsetzen des Moduls den gesamten Flash, flashe die Firmware und prüfe die Leistungseinstellung. Eine alte Einstellung kann ein normales Update überstehen.
 
@@ -70,7 +70,9 @@ Das Display funktioniert auf dem nRF52840 und, in der Companion-Version, auf dem
 
 ## MeshCom
 
-- **ESP32-S3:** kopiere [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) nach `variants/`. Sie lässt sich kompilieren, wurde aber noch nicht auf einer Platine getestet.
+- **ESP32-S3, installieren:** öffne [den Installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/) in Chrome oder Edge, verbinde den XIAO per USB-C, wähle dein Modul und klicke auf Install. Beim ersten Mal Erase device anhaken. Band und eine sichere Leistung sind pro Modul eingestellt: Er startet mit voller Leistung, und die App kann nicht über das Ebyte-Maximum gehen. Noch nicht auf einer Platine getestet.
+- **Selbst bauen:** klone [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) (Zweig `dev`), wende [meshcom-core.patch](meshcom/meshcom-core.patch) mit `git apply` an, kopiere [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) nach `variants/` und baue `PD4CW-LoRa-Stick-S3-<Modul>`, zum Beispiel `PD4CW-LoRa-Stick-S3-E22-400M30S`.
+- **Warum der Patch:** Auf dieser Platine steuert DIO2 den TXEN des Moduls. MeshCom nutzt DIO2 nur bei zwei anderen Boards als HF-Schalter, und sein Light Sleep erwartet einen Prozessorpin für TXEN. Der Patch ergänzt beides, nur für diese Platine. Alle MeshCom-Funktionen bleiben, auch der Light Sleep.
 
 ## E22P
 

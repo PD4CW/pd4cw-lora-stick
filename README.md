@@ -24,7 +24,7 @@ The best known mesh. Messages, positions and sensor data, and every node can hel
 For licensed radio amateurs. Messages, positions and weather data under your own callsign, with gateways linked through HAMNET or the internet.<br>
 *ESP32-S3*
 
-The network is only a matter of firmware. Flash another one and the same stick joins another mesh on its band. What works today is listed under [Firmware](firmware/README.md).
+The network is only a matter of firmware. Flash another one and the same stick joins another mesh on its band. What works today is listed under [Firmware](firmware/README.md). MeshCom: [install from the browser](https://pd4cw.github.io/pd4cw-lora-stick/flash/).
 
 ## LoRa APRS
 

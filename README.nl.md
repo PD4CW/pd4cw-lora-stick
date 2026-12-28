@@ -24,7 +24,7 @@ Het bekendste mesh. Berichten, posities en sensordata, en elke node helpt ze doo
 Voor gelicentieerde radioamateurs. Berichten, posities en weergegevens onder je eigen roepletters, met gateways via HAMNET of internet.<br>
 *ESP32-S3*
 
-Het netwerk is alleen een kwestie van firmware. Flash een andere firmware en dezelfde stick doet mee aan een ander mesh op zijn band. Wat nu werkt, staat onder [Firmware](firmware/README.nl.md).
+Het netwerk is alleen een kwestie van firmware. Flash een andere firmware en dezelfde stick doet mee aan een ander mesh op zijn band. Wat nu werkt, staat onder [Firmware](firmware/README.nl.md). MeshCom: [installeren vanuit de browser](https://pd4cw.github.io/pd4cw-lora-stick/flash/).
 
 ## LoRa APRS
 

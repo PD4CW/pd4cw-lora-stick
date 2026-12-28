@@ -1,0 +1,28 @@
+diff --git a/src/esp32/esp32_main.cpp b/src/esp32/esp32_main.cpp
+index 9e8080b..465e0b3 100644
+--- a/src/esp32/esp32_main.cpp
++++ b/src/esp32/esp32_main.cpp
+@@ -1463,7 +1463,8 @@ int loraApplyChipExtras(void)
+     int rc = RADIOLIB_ERR_NONE;
+     int st;
+ 
+-    #if defined(BOARD_EORA_S3_400TB)
++    // RADIO_DIO2_RF_SWITCH: the board wires the module's TXEN to DIO2 (PD4CW LoRa Stick), so DIO2 must switch it
++    #if defined(BOARD_EORA_S3_400TB) || defined(RADIO_DIO2_RF_SWITCH)
+     st = radio.setDio2AsRfSwitch(true);
+     if(st != RADIOLIB_ERR_NONE) {
+         mlog('E', "radio.config_fail what=dio2 why=config");
+diff --git a/src/esp32/lowpower_board.h b/src/esp32/lowpower_board.h
+index 3d17dee..4a89d10 100644
+--- a/src/esp32/lowpower_board.h
++++ b/src/esp32/lowpower_board.h
+@@ -9,6 +9,9 @@
+ #if defined(BOARD_WIRELESS_PAPER)
+ #define LP_RADIO_RX_IRQ_PIN PIN_LORA_DIO_1
+ #define LP_RADIO_HELD_PINS  PIN_LORA_NSS, PIN_LORA_NRST
++#elif defined(BOARD_E22_S3) && defined(RADIO_DIO2_RF_SWITCH)   // PD4CW LoRa Stick: TXEN is DIO2, no ESP pin to hold
++#define LP_RADIO_RX_IRQ_PIN E22_DIO1
++#define LP_RADIO_HELD_PINS  E22_NSS, E22_NRST, E22_RXEN   // RXEN low in receive = a deaf node
+ #elif defined(BOARD_E22_S3)
+ #define LP_RADIO_RX_IRQ_PIN E22_DIO1
+ #define LP_RADIO_HELD_PINS  E22_NSS, E22_NRST, E22_RXEN, E22_TXEN   // RXEN low in receive = a deaf node

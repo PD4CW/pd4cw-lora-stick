@@ -24,7 +24,7 @@ Das bekannteste Mesh. Nachrichten, Positionen und Sensordaten, und jeder Node hi
 Für lizenzierte Funkamateure. Nachrichten, Positionen und Wetterdaten unter deinem eigenen Rufzeichen, mit Gateways über HAMNET oder das Internet.<br>
 *ESP32-S3*
 
-Das Netz ist nur eine Frage der Firmware. Flash eine andere Firmware, und derselbe Stick nimmt an einem anderen Mesh auf seinem Band teil. Was heute funktioniert, steht unter [Firmware](firmware/README.de.md).
+Das Netz ist nur eine Frage der Firmware. Flash eine andere Firmware, und derselbe Stick nimmt an einem anderen Mesh auf seinem Band teil. Was heute funktioniert, steht unter [Firmware](firmware/README.de.md). MeshCom: [aus dem Browser installieren](https://pd4cw.github.io/pd4cw-lora-stick/flash/).
 
 ## LoRa APRS
 

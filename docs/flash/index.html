@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PD4CW LoRa Stick: install MeshCom</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; line-height: 1.45; }
+  h1 { font-size: 1.4em; margin: 0 0 4px; }
+  h2 { font-size: 1.05em; margin: 22px 0 6px; }
+  h3 { font-size: .95em; margin: 14px 0 0; opacity: .8; }
+  .sub { opacity: .75; margin: 0 0 16px; }
+  .opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(128,128,128,.3); }
+  .opt div { flex: 1; }
+  .opt b { display: block; }
+  .opt small { opacity: .8; }
+  .warn { border-left: 4px solid #d9822b; padding: 6px 10px; margin: 14px 0; background: rgba(217,130,43,.12); }
+  ol { padding-left: 20px; margin: 6px 0; }
+  li { margin: 3px 0; }
+  .lang { opacity: .85; }
+  .lang summary { cursor: pointer; font-weight: 600; margin-top: 10px; }
+  esp-web-install-button button[slot="activate"] { font: inherit; padding: 8px 14px; border-radius: 6px; border: 0; background: #1f6f43; color: #fff; cursor: pointer; white-space: nowrap; }
+  .nosupport { color: #c0392b; }
+</style>
+</head>
+<body>
+<h1>PD4CW LoRa Stick: install MeshCom</h1>
+<p class="sub">XIAO ESP32-S3 · MeshCom 4.41a · <a href="https://github.com/PD4CW/pd4cw-lora-stick">GitHub</a></p>
+
+<div class="warn"><b>Not tested on a board yet.</b> Fit the antenna or a 50 Ω load before the radio gets power.</div>
+
+<h2>Choose your radio module</h2>
+<p>The band and a safe power are set for each module: it starts at the module's full output, and the app cannot go above the Ebyte maximum.</p>
+<!-- MODULES -->
+<h3>433 MHz</h3>
+<div class="opt"><div><b>E22-400M30S</b><small>1 W · starts at 18 dBm, max 22 dBm</small></div><esp-web-install-button manifest="manifest-e22-400m30s.json"><button slot="activate">Install</button><span slot="unsupported" class="nosupport">Use Chrome or Edge on a computer</span><span slot="not-allowed" class="nosupport">Needs https</span></esp-web-install-button></div>
+<p><small>Other modules (E22-M22S, E22-900M30S, E22P, E22-M33S) follow.</small></p>
+<!-- /MODULES -->
+
+<h2>How</h2>
+<ol>
+  <li>Connect the XIAO ESP32-S3 to the computer with a USB-C data cable.</li>
+  <li>Click <b>Install</b> for your module and choose the port of the XIAO ("USB JTAG/serial debug unit").</li>
+  <li>First time on this XIAO: tick <b>Erase device</b>. Then it starts on the right band. Without erasing, an update keeps your settings.</li>
+  <li>Wait until it says it is done, then press <b>R</b> (reset) on the XIAO.</li>
+  <li>Set your call sign and everything else in the MeshCom app via Bluetooth.</li>
+</ol>
+<p>No port, or it will not connect? Hold button <b>B</b> on the XIAO, plug in USB, release B and click Install again.</p>
+
+<details class="lang"><summary>Nederlands</summary>
+<p><b>Nog niet op een printje getest.</b> Eerst antenne of 50 Ω-belasting, dan voeding.</p>
+<ol>
+  <li>Sluit de XIAO ESP32-S3 met een USB-C-datakabel aan op de computer (Chrome of Edge).</li>
+  <li>Klik bij jouw module op <b>Install</b> en kies de poort van de XIAO.</li>
+  <li>De eerste keer op deze XIAO: vink <b>Erase device</b> aan. Dan start hij op de juiste band. Zonder wissen houdt een update je instellingen.</li>
+  <li>Wacht tot hij klaar is en druk op <b>R</b> op de XIAO.</li>
+  <li>Stel roepnaam en de rest in met de MeshCom-app via Bluetooth. Band en veilig vermogen staan al goed per module.</li>
+</ol>
+<p>Geen poort of geen verbinding? Houd knopje <b>B</b> ingedrukt, steek USB in, laat B los en klik opnieuw op Install. Kies altijd de knop van jouw module.</p>
+</details>
+
+<details class="lang"><summary>Deutsch</summary>
+<p><b>Noch nicht auf einer Platine getestet.</b> Zuerst Antenne oder 50-Ω-Last, dann Strom.</p>
+<ol>
+  <li>Verbinde den XIAO ESP32-S3 mit einem USB-C-Datenkabel mit dem Computer (Chrome oder Edge).</li>
+  <li>Klicke bei deinem Modul auf <b>Install</b> und wähle den Port des XIAO.</li>
+  <li>Beim ersten Mal auf diesem XIAO: <b>Erase device</b> anhaken. Dann startet er im richtigen Band. Ohne Löschen behält ein Update deine Einstellungen.</li>
+  <li>Warte, bis er fertig ist, und drücke <b>R</b> auf dem XIAO.</li>
+  <li>Stelle Rufzeichen und alles Weitere in der MeshCom-App über Bluetooth ein. Band und sichere Leistung sind pro Modul schon eingestellt.</li>
+</ol>
+<p>Kein Port oder keine Verbindung? Taste <b>B</b> gedrückt halten, USB einstecken, B loslassen und erneut auf Install klicken. Wähle immer den Knopf deines Moduls.</p>
+</details>
+
+<h2>Updates</h2>
+<p>Click Install again for your module without ticking Erase device: your settings stay. Or update from MeshCom itself (<code>--ota-update</code>, over Wi-Fi) with the firmware file of your module from this folder (for example <a href="meshcom-e22-400m30s.bin">meshcom-e22-400m30s.bin</a>).</p>
+<p><small>MeshCom © ICSSW, MIT license; the board variant and a small patch for this board are in <a href="https://github.com/PD4CW/pd4cw-lora-stick/tree/main/firmware/meshcom">firmware/meshcom</a>.</small></p>
+</body>
+</html>

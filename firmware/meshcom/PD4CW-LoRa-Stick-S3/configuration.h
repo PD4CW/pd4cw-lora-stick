@@ -10,6 +10,8 @@ https://github.com/PD4CW/pd4cw-lora-stick
 
 // E22 specifig config
 #define MODUL_HARDWARE ESP32_S3_EBYTE_E22
+#define LORA_MODULE_PA_HINT   // the module may have its own amplifier: hint at the TX power on the setup page
+#define RADIO_DIO2_RF_SWITCH  // TXEN (module pin 7) is wired to DIO2 on this board: DIO2 must drive it (needs the core patch)
 
 // bleibt auch bei E22-900 --> BOARD_COUNTRY schaltet um
 //
@@ -77,6 +79,7 @@ https://github.com/PD4CW/pd4cw-lora-stick
 
 
 #define BOARD_LED 21              // user LED on the XIAO (active low)
+#define BOARD_LED_ACTIVE_LOW 1
 #define OneWire_GPIO 41           // EXT DIO
 
 // I2C GPIOs

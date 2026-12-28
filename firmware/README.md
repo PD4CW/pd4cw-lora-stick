@@ -15,7 +15,7 @@
 
 **MeshCom**
 
-- ESP32-S3: variant in this repository
+- ESP32-S3: [install from the browser](https://pd4cw.github.io/pd4cw-lora-stick/flash/) (E22-400M30S now, other modules follow)
 - nRF52840 and ESP32-C3: not available
 
 ## Power settings
@@ -49,7 +49,7 @@ The power setting only controls the radio chip. The amplifier in the module does
 - **ESP32-C3, MeshCore:** the same change in `variants/xiao_c3/platformio.ini`.
 - **nRF52840, Meshtastic, E22-900M33S:** build `seeed_xiao_nrf52840_e22_900m33s`.
 - **ESP32-S3, Meshtastic, E22-900M33S:** build the `-33dbm` environment from this repository.
-- **ESP32-S3, MeshCom:** build the `-E22-400M33S` or `-E22-900M33S` environment from this repository.
+- **ESP32-S3, MeshCom:** the [browser installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/) has the E22-400M30S with the right setting; other modules follow.
 
 Before fitting the module, erase the whole flash, flash the firmware and check the power setting. An old setting can survive a normal update.
 
@@ -70,7 +70,9 @@ The display works on the nRF52840 and, in the companion version, on the ESP32-S3
 
 ## MeshCom
 
-- **ESP32-S3:** copy [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) to `variants/`. It compiles, but has not been tested on a board yet.
+- **ESP32-S3, install:** open [the installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/) in Chrome or Edge, connect the XIAO with USB-C, choose your module and click Install. Tick Erase device the first time. Band and a safe power are set per module: it starts at full output and the app cannot go above the Ebyte maximum. Not tested on a board yet.
+- **Build it yourself:** clone [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) (branch `dev`), apply [meshcom-core.patch](meshcom/meshcom-core.patch) with `git apply`, copy [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) to `variants/` and build `PD4CW-LoRa-Stick-S3-<module>`, for example `PD4CW-LoRa-Stick-S3-E22-400M30S`.
+- **Why the patch:** on this board TXEN of the module is driven by DIO2. MeshCom only uses DIO2 as the RF switch on two other boards, and its light sleep expects a processor pin for TXEN. The patch adds both for this board only. All MeshCom functions stay, light sleep included.
 
 ## E22P
 

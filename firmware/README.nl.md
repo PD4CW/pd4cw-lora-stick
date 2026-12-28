@@ -15,7 +15,7 @@
 
 **MeshCom**
 
-- ESP32-S3: variant in deze repository
+- ESP32-S3: [installeren vanuit de browser](https://pd4cw.github.io/pd4cw-lora-stick/flash/) (nu de E22-400M30S, andere modules volgen)
 - nRF52840 en ESP32-C3: niet beschikbaar
 
 ## Vermogensinstellingen
@@ -49,7 +49,7 @@ De vermogensinstelling stuurt alleen de radiochip aan. De versterker in de modul
 - **ESP32-C3, MeshCore:** dezelfde wijziging in `variants/xiao_c3/platformio.ini`.
 - **nRF52840, Meshtastic, E22-900M33S:** bouw `seeed_xiao_nrf52840_e22_900m33s`.
 - **ESP32-S3, Meshtastic, E22-900M33S:** bouw de omgeving `-33dbm` uit deze repository.
-- **ESP32-S3, MeshCom:** bouw de omgeving `-E22-400M33S` of `-E22-900M33S` uit deze repository.
+- **ESP32-S3, MeshCom:** de [browser-installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/) heeft de E22-400M30S met de juiste instelling; andere modules volgen.
 
 Wis vóór het plaatsen van de module het hele flashgeheugen, flash de firmware en controleer de vermogensinstelling. Een oude instelling kan een gewone update overleven.
 
@@ -70,7 +70,9 @@ Het scherm werkt op de nRF52840 en, in de companion-versie, op de ESP32-S3. De E
 
 ## MeshCom
 
-- **ESP32-S3:** kopieer [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) naar `variants/`. Hij compileert, maar is nog niet op een printje getest.
+- **ESP32-S3, installeren:** open [de installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/) in Chrome of Edge, sluit de XIAO aan met USB-C, kies je module en klik op Install. Vink de eerste keer Erase device aan. Band en een veilig vermogen staan per module goed: hij start op vol vermogen en de app kan niet boven het Ebyte-maximum. Nog niet op een printje getest.
+- **Zelf bouwen:** clone [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) (tak `dev`), pas [meshcom-core.patch](meshcom/meshcom-core.patch) toe met `git apply`, kopieer [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) naar `variants/` en bouw `PD4CW-LoRa-Stick-S3-<module>`, bijvoorbeeld `PD4CW-LoRa-Stick-S3-E22-400M30S`.
+- **Waarom de patch:** op dit printje stuurt DIO2 de TXEN van de module. MeshCom gebruikt DIO2 alleen bij twee andere bordjes als RF-schakelaar, en zijn lichte slaap verwacht een processorpen voor TXEN. De patch voegt beide toe, alleen voor dit printje. Alle MeshCom-functies blijven, ook de lichte slaap.
 
 ## E22P
 
