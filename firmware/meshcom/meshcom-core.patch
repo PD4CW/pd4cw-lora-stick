@@ -34,10 +34,21 @@ index 4e1e198..969dcd7 100644
      {"setboostedgain off", cmdSetboostedgainOff},
  #endif
 diff --git a/src/esp32/esp32_main.cpp b/src/esp32/esp32_main.cpp
-index 9e8080b..465e0b3 100644
+index 9e8080b..6e0d5a2 100644
 --- a/src/esp32/esp32_main.cpp
 +++ b/src/esp32/esp32_main.cpp
-@@ -1463,7 +1463,8 @@ int loraApplyChipExtras(void)
+@@ -1450,6 +1450,10 @@ int loraChipBegin(void)
+         return state;
+     #elif defined(BOARD_EORA_S3_400TB)
+         return radioOscBegin();   // EORA-TX-01: detects crystal or TCXO once per start
++    #elif defined(RADIO_TCXO_VOLTAGE)
++        // RADIO_TCXO_VOLTAGE: voltage DIO3 gives the module's TCXO (PD4CW LoRa Stick, Ebyte E22 with TCXO: 1.8 V).
++        // radio.begin(freq) alone uses the RadioLib default of 1.6 V. Other arguments are the same defaults.
++        return radio.begin(433.175F, 125.0F, 9, 7, RADIOLIB_SX126X_SYNC_WORD_PRIVATE, 10, 8, RADIO_TCXO_VOLTAGE, false);
+     #else
+         return radio.begin(433.175);
+     #endif
+@@ -1463,7 +1467,8 @@ int loraApplyChipExtras(void)
      int rc = RADIOLIB_ERR_NONE;
      int st;
  
