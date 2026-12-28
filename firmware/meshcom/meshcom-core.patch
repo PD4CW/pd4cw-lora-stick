@@ -72,3 +72,42 @@ index 3d17dee..4a89d10 100644
  #elif defined(BOARD_E22_S3)
  #define LP_RADIO_RX_IRQ_PIN E22_DIO1
  #define LP_RADIO_HELD_PINS  E22_NSS, E22_NRST, E22_RXEN, E22_TXEN   // RXEN low in receive = a deaf node
+diff --git a/src/spectral_scan.cpp b/src/spectral_scan.cpp
+index 2aa99e7..aa48d56 100644
+--- a/src/spectral_scan.cpp
++++ b/src/spectral_scan.cpp
+@@ -34,7 +34,7 @@
+ 
+ #if defined(BOARD_T_DECK_PRO)
+ //extern hardware
+-#elif defined(SX1262X) || defined(SX126X) || defined(SX1268_V3) || defined(SX1262_V3) || defined(SX1262_E290) || defined(USING_SX1262)
++#elif defined(SX1262X) || defined(SX126X) || defined(SX126x_V3) || defined(SX1268_V3) || defined(SX1262_V3) || defined(SX1262_E290) || defined(USING_SX1262)   // SX126x_V3: E22 S3 boards (small x)
+ 
+ #include <RadioLib.h>
+ 
+@@ -143,6 +143,12 @@ uint16_t *sx126x_spectral_scan_freq(float freq, uint16_t samples)
+   uint16_t *results = new uint16_t[RADIOLIB_SX126X_SPECTRAL_SCAN_RES_SIZE](); // () value-initialises: zeros, we will return the array containing zeros if anything goes wrong
+   if (radio.setFrequency(freq) == RADIOLIB_ERR_NONE)
+   {
++    #if defined(RADIO_DIO2_RF_SWITCH) && defined(E22_RXEN)
++    // PD4CW LoRa Stick: spectralScanStart() puts the chip in receive at a low level and leaves the RF switch of
++    // the Ebyte module closed (RXEN low): the antenna would not be connected. RXEN high, TXEN (DIO2) stays low.
++    digitalWrite(E22_RXEN, HIGH);
++    #endif
++
+     // start spectral scan
+     if (radio.spectralScanStart(samples) == RADIOLIB_ERR_NONE)
+     { // if scan started without an error, wait for spectral scan to finish
+diff --git a/src/spectral_sweep.cpp b/src/spectral_sweep.cpp
+index f170583..f584170 100644
+--- a/src/spectral_sweep.cpp
++++ b/src/spectral_sweep.cpp
+@@ -6,7 +6,7 @@
+ #include "configuration.h"
+ 
+ #if defined(ESP32) && !defined(BOARD_T_DECK_PRO) && \
+-    (defined(SX1262X) || defined(SX126X) || defined(SX1268_V3) || defined(SX1262_V3) || defined(SX1262_E290) || defined(USING_SX1262))
++    (defined(SX1262X) || defined(SX126X) || defined(SX126x_V3) || defined(SX1268_V3) || defined(SX1262_V3) || defined(SX1262_E290) || defined(USING_SX1262))
+ 
+ #include "spectral_scan.h"
+ #include "lora_setchip.h"
