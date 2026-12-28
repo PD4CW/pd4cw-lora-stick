@@ -1,3 +1,38 @@
+diff --git a/src/commands/cmd_help.cpp b/src/commands/cmd_help.cpp
+index 815a34d..946e5f8 100644
+--- a/src/commands/cmd_help.cpp
++++ b/src/commands/cmd_help.cpp
+@@ -93,7 +93,7 @@ static CmdEnd cmdHelp(CmdCtx &ctx)
+         #endif
+         #endif
+         printhelp("--shortpath on/off\tshort path\n--via on/off/<call>\tvia callsign\n");
+-        #if defined(SX126X_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || \
++        #if defined(SX126X_V3) || defined(SX126x_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || \
+             defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
+         printhelp("--setboostedgain on/off boosted RX gain\n");
+         #endif
+diff --git a/src/commands/cmd_radio.cpp b/src/commands/cmd_radio.cpp
+index 4e1e198..969dcd7 100644
+--- a/src/commands/cmd_radio.cpp
++++ b/src/commands/cmd_radio.cpp
+@@ -67,7 +67,7 @@ static CmdEnd cmdLoradebugOff(CmdCtx &ctx)
+     return CMD_DONE;
+ }
+ 
+-#if defined(SX126X_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
++#if defined(SX126X_V3) || defined(SX126x_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
+ static CmdEnd cmdSetboostedgainOn(CmdCtx &ctx)
+ {
+     bBOOSTEDGAIN = true;
+@@ -659,7 +659,7 @@ extern const CmdRow CMD_ROWS_RADIO[] = {
+     {"spectrum", cmdSpectrum},
+     {"loradebug on", cmdLoradebugOn},
+     {"loradebug off", cmdLoradebugOff},
+-#if defined(SX126X_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
++#if defined(SX126X_V3) || defined(SX126x_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)   // SX126x_V3: E22 S3 boards spell it with a small x
+     {"setboostedgain on", cmdSetboostedgainOn},
+     {"setboostedgain off", cmdSetboostedgainOff},
+ #endif
 diff --git a/src/esp32/esp32_main.cpp b/src/esp32/esp32_main.cpp
 index 9e8080b..465e0b3 100644
 --- a/src/esp32/esp32_main.cpp
