@@ -70,7 +70,7 @@ The display works on the nRF52840 and, in the companion version, on the ESP32-S3
 
 ## MeshCom
 
-- **ESP32-S3, install:** open [the installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/) in Chrome or Edge, connect the XIAO with USB-C, choose your module and click Install. Tick Erase device the first time. Band and a safe power are set per module: it starts at full output and the app cannot go above the Ebyte maximum. Not tested on a board yet.
+- **ESP32-S3, install:** open [the installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/), connect the XIAO with USB-C, choose your module and click Install. Tick Erase device the first time. Only Chrome, Edge or Opera on a computer can do this (not Firefox or Safari). Set the slide switch on the stick to the right ("S3/C3>") for the battery reading. No port? Hold the tiny button B (BOOT) on the XIAO itself, not the button on the stick, while plugging in USB; R next to it is reset. Band and a safe power are set per module: it starts at full output and the app cannot go above the Ebyte maximum. Not tested on a board yet.
 - **Build it yourself:** clone [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) (branch `dev`), apply [meshcom-core.patch](meshcom/meshcom-core.patch) with `git apply`, copy [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) to `variants/` and build `PD4CW-LoRa-Stick-S3-<module>`, for example `PD4CW-LoRa-Stick-S3-E22-400M30S`.
 - **Why the patch:** on this board TXEN of the module is driven by DIO2. MeshCom only uses DIO2 as the RF switch on two other boards, and its light sleep expects a processor pin for TXEN. The patch adds both for this board only. All MeshCom functions stay, light sleep included.
 

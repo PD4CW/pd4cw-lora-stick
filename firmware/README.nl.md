@@ -70,7 +70,7 @@ Het scherm werkt op de nRF52840 en, in de companion-versie, op de ESP32-S3. De E
 
 ## MeshCom
 
-- **ESP32-S3, installeren:** open [de installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/) in Chrome of Edge, sluit de XIAO aan met USB-C, kies je module en klik op Install. Vink de eerste keer Erase device aan. Band en een veilig vermogen staan per module goed: hij start op vol vermogen en de app kan niet boven het Ebyte-maximum. Nog niet op een printje getest.
+- **ESP32-S3, installeren:** open [de installer](https://pd4cw.github.io/pd4cw-lora-stick/flash/), sluit de XIAO aan met USB-C, kies je module en klik op Install. Vink de eerste keer Erase device aan. Dit kan alleen in Chrome, Edge of Opera op een computer (niet Firefox of Safari). Zet het schuifje op de stick naar rechts ("S3/C3>") voor de accumeting. Geen poort? Houd het kleine knopje B (BOOT) op de XIAO zelf ingedrukt, niet de knop op de stick, terwijl je USB insteekt; R ernaast is reset. Band en een veilig vermogen staan per module goed: hij start op vol vermogen en de app kan niet boven het Ebyte-maximum. Nog niet op een printje getest.
 - **Zelf bouwen:** clone [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) (tak `dev`), pas [meshcom-core.patch](meshcom/meshcom-core.patch) toe met `git apply`, kopieer [PD4CW-LoRa-Stick-S3](meshcom/PD4CW-LoRa-Stick-S3) naar `variants/` en bouw `PD4CW-LoRa-Stick-S3-<module>`, bijvoorbeeld `PD4CW-LoRa-Stick-S3-E22-400M30S`.
 - **Waarom de patch:** op dit printje stuurt DIO2 de TXEN van de module. MeshCom gebruikt DIO2 alleen bij twee andere bordjes als RF-schakelaar, en zijn lichte slaap verwacht een processorpen voor TXEN. De patch voegt beide toe, alleen voor dit printje. Alle MeshCom-functies blijven, ook de lichte slaap.
 
