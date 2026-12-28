@@ -24,7 +24,13 @@ https://github.com/PD4CW/pd4cw-lora-stick
 //#define ENABLE_SOFTSER
 
 #define SX126x_V3
-#define SX1262_E22  // E22 900M30S/900M33S
+// The chip depends on the band: 433 MHz modules (E22-400Mxx, E22P-433) have an SX1268, 868/915 MHz modules an SX1262.
+// RadioLib compares the chip type, so a wrong choice gives "chip not found" (rc=-2). The 433 MHz environments set RADIO_SX1268.
+#ifdef RADIO_SX1268
+#define SX1268_E22  // E22 400M22S/400M30S/400M33S, E22P-433M30S
+#else
+#define SX1262_E22  // E22 900M22S/900M30S/900M33S, E22P-868/915M30S
+#endif
 
 #define CURRENT_LIMIT 140 // in mA +20dBm are about 120mA -> check if enough headroom 
 
