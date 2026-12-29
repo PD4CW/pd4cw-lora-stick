@@ -1,0 +1,213 @@
+diff --git a/src/batt_function_old.cpp b/src/batt_function_old.cpp
+index 0f9fbee..0377cb9 100644
+--- a/src/batt_function_old.cpp
++++ b/src/batt_function_old.cpp
+@@ -454,6 +454,9 @@ static float battRawHeltecSwitched(void)
+ static float battRawNrf52Rak(void)
+ {
+ 	analogReference(AR_INTERNAL_3_0);
++#if defined(BOARD_PD4CW_NRF)
++	analogReadResolution(12);   // XIAO nRF52840: 1 M / 510 k divider, enable pin P0.14 held low in initVariant()
++#endif
+ 
+ 	uint32_t adc_reading = 0;
+ 	//Multisampling
+@@ -467,7 +470,11 @@ static float battRawNrf52Rak(void)
+ 
+ 	//printfdeb("Raw: %d\n", adc_reading);
+ 
++#if defined(BOARD_PD4CW_NRF)
++	return (float)((float)adc_reading * (3000.0F / 4096.0F) * (1510.0F / 510.0F));
++#else
+ 	return (float)((float)adc_reading * 1.25717);
++#endif
+ }
+ 
+ #elif defined(BOARD_HELTEC_T114)
+diff --git a/src/loop_functions.cpp b/src/loop_functions.cpp
+index 378eae6..b55dd00 100644
+--- a/src/loop_functions.cpp
++++ b/src/loop_functions.cpp
+@@ -758,7 +758,7 @@ U8G2 *u8g2;
+     // Wire selbst haengt auf diesen Boards an den Sensoren (I2C_SDA/I2C_SCL).
+     U8G2_SSD1306_128X64_NONAME_F_2ND_HW_I2C u8g2_1(U8G2_R0, 21);
+     U8G2_SH1106_128X64_NONAME_F_2ND_HW_I2C u8g2_2(U8G2_R0, 21);
+-#elif defined(BOARD_FAKETEC_V4)
++#elif defined(BOARD_FAKETEC_V4) || defined(BOARD_PD4CW_NRF)
+     U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2_1(U8G2_R0, U8X8_PIN_NONE, PIN_WIRE_SCL, PIN_WIRE_SDA);
+     U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2_2(U8G2_R0, U8X8_PIN_NONE, PIN_WIRE_SCL, PIN_WIRE_SDA);
+ #elif defined(BOARD_RAK4630)
+@@ -1314,7 +1314,7 @@ int esp32_isSSD1306(int address)
+     #if defined(BOARD_EORA_S3_400TB)
+         return 1;
+     #endif
+-    #if defined(BOARD_FAKETEC_V4)
++    #if defined(BOARD_FAKETEC_V4) || defined(BOARD_PD4CW_NRF)
+         return 1;
+     #endif
+     byte buffer[1];
+diff --git a/src/nrf52/api_functions.cpp b/src/nrf52/api_functions.cpp
+index a1e4149..572a208 100644
+--- a/src/nrf52/api_functions.cpp
++++ b/src/nrf52/api_functions.cpp
+@@ -14,6 +14,10 @@
+ #include <SPI.h>
+ SPIClass SPI_LORA(NRF_SPIM2, 2, 43, 47);
+ #endif
++#if defined(BOARD_PD4CW_NRF)
++#include <SPI.h>
++SPIClass SPI_LORA(NRF_SPIM2, PIN_SPI_MISO, PIN_SPI_SCK, PIN_SPI_MOSI);   // PD4CW LoRa Stick: D9, D8, D10
++#endif
+ 
+ #include "WisBlock-API.h"
+ 
+@@ -201,7 +205,59 @@ uint32_t lora_faketec_v4_init(void)
+ }
+ #endif
+ 
+-#if not defined(USE_HELTEC_T114) and not defined (USE_T_ECHO) and not defined(BOARD_FAKETEC_V4)
++#if defined(BOARD_PD4CW_NRF)
++// PD4CW LoRa Stick, XIAO nRF52840 + Ebyte E22. TXEN (module pin 7) = DIO2 of the chip, RXEN (pin 6) = D5 via 1k.
++// 433 MHz modules have an SX1268, the driver only knows SX1261/SX1262 (same registers).
++uint32_t lora_pd4cw_nrf_init(void)
++{
++	_hwConfig.CHIP_TYPE = SX1262;
++	_hwConfig.PIN_LORA_RESET = 28;             // D2 = P0.28
++	_hwConfig.PIN_LORA_NSS = 4;                // D4 = P0.04
++	_hwConfig.PIN_LORA_SCLK = PIN_SPI_SCK;     // D8 = P1.13
++	_hwConfig.PIN_LORA_MISO = PIN_SPI_MISO;    // D9 = P1.14
++	_hwConfig.PIN_LORA_DIO_1 = 3;              // D1 = P0.03
++	_hwConfig.PIN_LORA_BUSY = 29;              // D3 = P0.29
++	_hwConfig.PIN_LORA_MOSI = PIN_SPI_MOSI;    // D10 = P1.15
++	_hwConfig.RADIO_TXEN = -1;
++	_hwConfig.RADIO_RXEN = 5;                  // D5 = P0.05
++	_hwConfig.USE_DIO2_ANT_SWITCH = true;
++#ifdef RADIO_TCXO_VOLTAGE
++	_hwConfig.USE_DIO3_TCXO = true;
++	_hwConfig.TCXO_CTRL_VOLTAGE = TCXO_CTRL_1_8V;
++#else
++	_hwConfig.USE_DIO3_TCXO = false;           // E22-400M22S: crystal
++#endif
++	_hwConfig.USE_DIO3_ANT_SWITCH = false;
++	_hwConfig.USE_RXEN_ANT_PWR = false;
++	_hwConfig.USE_LDO = false;
++
++	TimerConfig();
++
++	SPI_LORA.setPins(_hwConfig.PIN_LORA_MISO, _hwConfig.PIN_LORA_SCLK, _hwConfig.PIN_LORA_MOSI);
++	delay(50);
++	SPI_LORA.end();
++	delay(50);
++	SPI_LORA.begin();
++	delay(50);
++
++	SX126xIoInit();
++
++	uint16_t readSyncWord = 0;
++	SX126xReadRegisters(REG_LR_SYNCWORD, (uint8_t *)&readSyncWord, 2);
++
++	mlog('D', "radio.config sync=%04X", readSyncWord);
++
++	if (readSyncWord != 0xFFFF && readSyncWord != 0x0000)
++	{
++		if (start_lora_task())
++			return 0;
++		return 1;
++	}
++	return 1;
++}
++#endif
++
++#if not defined(USE_HELTEC_T114) and not defined (USE_T_ECHO) and not defined(BOARD_FAKETEC_V4) and not defined(BOARD_PD4CW_NRF)
+ uint32_t lora_rak4630_meshcom_init(void)
+ {
+ 	_hwConfig.CHIP_TYPE = SX1262;		   // Chip type, SX1261 or SX1262
+@@ -360,7 +416,9 @@ void api_wake_loop(uint16_t reason)
+ uint32_t api_init_lora(void)
+ {
+ #ifdef NRF52_SERIES
+-#if defined(BOARD_FAKETEC_V4)
++#if defined(BOARD_PD4CW_NRF)
++	return lora_pd4cw_nrf_init();
++#elif defined(BOARD_FAKETEC_V4)
+ 	return lora_faketec_v4_init();
+ #elif defined(_VARIANT_ISP4520_)
+ 	return lora_isp4520_init(SX1262);
+diff --git a/src/nrf52/nrf52_ble.cpp b/src/nrf52/nrf52_ble.cpp
+index b5eb53f..203e72d 100644
+--- a/src/nrf52/nrf52_ble.cpp
++++ b/src/nrf52/nrf52_ble.cpp
+@@ -29,7 +29,7 @@
+ #include <instrument.h>     // INSTRUMENT_ENABLED
+ #include <mesh_log.h>
+ 
+-#if !defined(BOARD_FAKETEC_V4)
++#if !defined(BOARD_FAKETEC_V4) && !defined(BOARD_PD4CW_NRF)
+ #include <nrf_soc.h>
+ 
+ // Supply the processor from its DC-DC converter instead of the linear regulator: less current for the same work.
+@@ -217,6 +217,10 @@ void init_ble(void)
+ 	ble_dis.setManufacturer("Insight_SIP");
+ 
+ 	ble_dis.setModel("ISP4520");
++#elif defined(BOARD_PD4CW_NRF)
++	ble_dis.setManufacturer("PD4CW");
++
++	ble_dis.setModel("LoRa Stick nRF");
+ #elif defined(BOARD_FAKETEC_V4)
+ 	ble_dis.setManufacturer("FakeTec");
+ 
+diff --git a/src/nrf52/nrf52_main.cpp b/src/nrf52/nrf52_main.cpp
+index d91bcb2..ee4c6e8 100644
+--- a/src/nrf52/nrf52_main.cpp
++++ b/src/nrf52/nrf52_main.cpp
+@@ -1130,7 +1130,7 @@ void nrf52setup()
+ #endif
+ 
+     // I2C init
+-    #if defined(BOARD_FAKETEC_V4)
++    #if defined(BOARD_FAKETEC_V4) || defined(BOARD_PD4CW_NRF)
+         Wire.setPins(PIN_WIRE_SDA, PIN_WIRE_SCL);
+         Wire.begin();
+     #elif not defined(USE_HELTEC_T114)
+diff --git a/src/nrf52/nrf52_sleep.cpp b/src/nrf52/nrf52_sleep.cpp
+index a5de75a..950e03a 100644
+--- a/src/nrf52/nrf52_sleep.cpp
++++ b/src/nrf52/nrf52_sleep.cpp
+@@ -108,6 +108,10 @@ void nrf52EnterDeepSleep()
+     digitalWrite(PIN_VEXT_CTL, LOW);   // GPS/peripheral rail off
+     #elif defined(BOARD_T_ECHO)
+     digitalWrite(Power_On_Pin, LOW);   // peripheral rail off
++    #elif defined(BOARD_PD4CW_NRF)
++    digitalWrite(LED_GREEN, !LED_STATE_ON);
++    digitalWrite(LED_BLUE, !LED_STATE_ON);
++    digitalWrite(PIN_VBAT_EN, HIGH);   // battery divider off
+     #elif defined(BOARD_FAKETEC_V4)
+     digitalWrite(LED_GREEN, !LED_STATE_ON);
+     digitalWrite(GPS_EN_PIN, LOW);
+diff --git a/src/pin_board.cpp b/src/pin_board.cpp
+index 5806030..176e37e 100644
+--- a/src/pin_board.cpp
++++ b/src/pin_board.cpp
+@@ -315,7 +315,11 @@ constexpr int kHard[] = {
+     WX_RES(BOARD_LORA_MISO)
+     #endif
+     #endif // BOARD_T5_EPAPER
+-    #if defined(BOARD_RAK4630) && !defined(BOARD_T_ECHO) && !defined(BOARD_HELTEC_T114) && !defined(BOARD_FAKETEC_V4)
++    #if defined(BOARD_PD4CW_NRF)
++    // PD4CW LoRa Stick SX1268: DIO1 3, NSS 4, RXEN 5, RESET 28, BUSY 29, SCLK 45, MISO 46, MOSI 47 (lora_pd4cw_nrf_init)
++    , 3, 4, 5, 28, 29, 45, 46, 47
++    #endif
++    #if defined(BOARD_RAK4630) && !defined(BOARD_T_ECHO) && !defined(BOARD_HELTEC_T114) && !defined(BOARD_FAKETEC_V4) && !defined(BOARD_PD4CW_NRF)
+     // GPIO-03: RAK4631 SX1262, hard-wired in lora_rak4630_meshcom_init() (src/nrf52/api_functions.cpp, copy of the SX126x-Arduino one), no variant macros:
+     // RXEN (antenna-switch power) 37, RESET 38, NSS 42, SCLK 43, MOSI 44, MISO 45, BUSY 46, DIO1 47. Pin 17 (WB_IO1) stays free.
+     , 37, 38, 42, 43, 44, 45, 46, 47
+@@ -465,7 +469,7 @@ static_assert((kHardMask & ((1ULL << 46) | (1ULL << 1) | (1ULL << 47) | (1ULL <<
+ #endif
+ // GPIO-03: the RAK4631 radio is hard-wired in lora_rak4630_meshcom_init() (src/nrf52/api_functions.cpp), no variant macros:
+ // RESET 38, NSS 42, SCLK 43, MOSI 44, MISO 45, BUSY 46, DIO1 47, antenna-switch power (RXEN) 37. Pin 17 stays free.
+-#if defined(BOARD_RAK4630) && !defined(BOARD_T_ECHO) && !defined(BOARD_HELTEC_T114) && !defined(BOARD_FAKETEC_V4)
++#if defined(BOARD_RAK4630) && !defined(BOARD_T_ECHO) && !defined(BOARD_HELTEC_T114) && !defined(BOARD_FAKETEC_V4) && !defined(BOARD_PD4CW_NRF)
+ static_assert((kHardMask & ((1ULL << 37) | (1ULL << 38) | (1ULL << 42) | (1ULL << 43) | (1ULL << 44) | (1ULL << 45) | (1ULL << 46) | (1ULL << 47))) ==
+                   ((1ULL << 37) | (1ULL << 38) | (1ULL << 42) | (1ULL << 43) | (1ULL << 44) | (1ULL << 45) | (1ULL << 46) | (1ULL << 47)),
+               "RAK4631: SX1262 pins (37, 38, 42-47) are not reserved HARD");

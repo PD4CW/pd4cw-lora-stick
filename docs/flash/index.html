@@ -39,6 +39,17 @@
 <p><small>Other modules (E22-M22S, E22-900M30S, E22P, E22-M33S) follow.</small></p>
 <!-- /MODULES -->
 
+<h2>XIAO nRF52840 (new, not tested on a stick yet)</h2>
+<p>For the nRF52840 version of the stick. Lowest power use, so the best choice on a battery. Built from the same MeshCom source as above, plus a small patch for this board. <b>Not tested on hardware yet: first an antenna or 50 &Omega; load, then power.</b> Band 433 MHz (SX1268); change the country with <code>--setctry</code>.</p>
+<div class="opt"><div><b>E22-400M22S</b><small>160 mW &middot; starts at 22 dBm, max 22 dBm</small></div><a href="meshcom-nrf-e22-400M22S.uf2"><button>Download .uf2</button></a></div>
+<div class="opt"><div><b>E22-400M30S</b><small>1 W &middot; starts at 18 dBm, max 22 dBm</small></div><a href="meshcom-nrf-e22-400M30S.uf2"><button>Download .uf2</button></a></div>
+<ol>
+  <li>Set the slide switch on the stick to the <b>left</b> ("&lt;nRF").</li>
+  <li>Connect the XIAO nRF52840 with a USB-C data cable and press its reset button <b>twice quickly</b>: a drive called XIAO-SENSE or XIAO-BOOT appears.</li>
+  <li>Drag the .uf2 file onto that drive. The XIAO restarts by itself.</li>
+  <li>Then pair with the MeshCom app over Bluetooth (code <b>000000</b>) and set your call sign. There is no Wi-Fi on the nRF version: gateway and updates go through the phone.</li>
+</ol>
+
 <h2>How</h2>
 <ol>
   <li>Set the slide switch on the stick to the <b>right</b> ("S3/C3&gt;"): then MeshCom reads the battery voltage.</li>
