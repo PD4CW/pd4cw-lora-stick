@@ -40,15 +40,55 @@
 <!-- /MODULES -->
 
 <h2>XIAO nRF52840 (new, not tested on a stick yet)</h2>
-<p>For the nRF52840 version of the stick. Lowest power use, so the best choice on a battery. Built from the same MeshCom source as above, plus a small patch for this board. <b>Not tested on hardware yet: first an antenna or 50 &Omega; load, then power.</b> Band 433 MHz (SX1268); change the country with <code>--setctry</code>.</p>
-<div class="opt"><div><b>E22-400M22S</b><small>160 mW &middot; starts at 22 dBm, max 22 dBm</small></div><a href="meshcom-nrf-e22-400M22S.uf2"><button>Download .uf2</button></a></div>
-<div class="opt"><div><b>E22-400M30S</b><small>1 W &middot; starts at 18 dBm, max 22 dBm</small></div><a href="meshcom-nrf-e22-400M30S.uf2"><button>Download .uf2</button></a></div>
+<p>For the nRF52840 version of the stick. Lowest power use, so the best choice on a battery. Same MeshCom source as above, plus a small patch for this board. 433 MHz only for now (SX1268); change the country with <code>--setctry</code>. <b>Not tested on hardware yet: first an antenna or 50 &Omega; load, then power.</b></p>
+<div class="opt"><div><b>E22-400M22S</b><small>160 mW &middot; starts at 22 dBm, max 22 dBm</small></div><button data-nrf="e22-400m22s">Install</button></div>
+<div class="opt"><div><b>E22-400M30S</b><small>1 W &middot; starts at 18 dBm, max 22 dBm</small></div><button data-nrf="e22-400m30s">Install</button></div>
 <ol>
   <li>Set the slide switch on the stick to the <b>left</b> ("&lt;nRF").</li>
-  <li>Connect the XIAO nRF52840 with a USB-C data cable and press its reset button <b>twice quickly</b>: a drive called XIAO-SENSE or XIAO-BOOT appears.</li>
-  <li>Drag the .uf2 file onto that drive. The XIAO restarts by itself.</li>
-  <li>Then pair with the MeshCom app over Bluetooth (code <b>000000</b>) and set your call sign. There is no Wi-Fi on the nRF version: gateway and updates go through the phone.</li>
+  <li>Connect the XIAO nRF52840 with a USB-C data cable. Use Chrome, Edge or Opera on a computer.</li>
+  <li>Click <b>Install</b> and choose the stick in the list. The stick restarts into its bootloader; Chrome then asks once more for the port: choose the stick again and click the second button.</li>
+  <li>Wait about a minute. The stick restarts by itself. Then pair with the MeshCom app over Bluetooth (code <b>000000</b>). There is no Wi-Fi on the nRF version: gateway and updates go through the phone.</li>
 </ol>
+<p id="nrfstate"><small>Ready.</small></p>
+<progress id="nrfbar" value="0" max="1" style="width:100%;display:none"></progress>
+<button id="nrfstep2" style="display:none">Step 2: choose the stick again and flash</button>
+<p><small>No luck? Press reset twice quickly: a drive appears. Drag <a href="meshcom-nrf-e22-400M22S.uf2">the M22S .uf2</a> or <a href="meshcom-nrf-e22-400M30S.uf2">the M30S .uf2</a> onto it.</small></p>
+<script src="nrf-dfu.js"></script>
+<script>
+(function(){
+  const st=document.getElementById('nrfstate'), bar=document.getElementById('nrfbar'), b2=document.getElementById('nrfstep2');
+  const say=t=>{st.innerHTML='<small>'+t+'</small>'};
+  const filters=[{usbVendorId:0x239A},{usbVendorId:0x2886}];
+  let busy=false;
+  async function get(n){const [a,d]=await Promise.all([fetch('nrf-'+n+'.bin'),fetch('nrf-'+n+'.dat')]);return [new Uint8Array(await a.arrayBuffer()),new Uint8Array(await d.arrayBuffer())];}
+  async function run(port,n){
+    const [app,dat]=await get(n);
+    bar.style.display='';bar.value=0;
+    await NrfDfu.flashBootloaderPort(port,app,dat,(c,t)=>{bar.value=c/t;say('Sending '+Math.round(100*c/t)+' %')},say);
+    say('Done. The stick restarts; look for MC-... in the MeshCom app.');bar.style.display='none';
+  }
+  async function start(n){
+    if(!('serial' in navigator)){say('Use Chrome, Edge or Opera on a computer (not Firefox or Safari).');return;}
+    if(busy)return;busy=true;b2.style.display='none';
+    try{
+      say('Choose the stick in the list.');
+      const port=await navigator.serial.requestPort({filters});
+      say('Restarting the stick into its bootloader...');
+      let touched=true;
+      try{await NrfDfu.touch(port);}catch(e){touched=false;}
+      await NrfDfu.sleep(2500);
+      if(!touched||port.connected===true){await run(port,n);busy=false;return;}   // was already in the bootloader
+      const now=await navigator.serial.getPorts();
+      const fresh=now.find(p=>p!==port&&p.connected===true);
+      if(fresh){await run(fresh,n);busy=false;return;}
+      say('Now click the button below and choose the stick again.');
+      b2.style.display='';
+      b2.onclick=async()=>{b2.style.display='none';try{const p=await navigator.serial.requestPort({filters});await run(p,n);}catch(e){say('Error: '+e.message);}busy=false;};
+    }catch(e){say('Error: '+e.message);busy=false;}
+  }
+  document.querySelectorAll('button[data-nrf]').forEach(b=>b.onclick=()=>start(b.dataset.nrf));
+})();
+</script>
 
 <h2>How</h2>
 <ol>
