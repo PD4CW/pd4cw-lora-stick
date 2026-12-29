@@ -66,7 +66,7 @@ Sensoren zoals een BME280 of INA219, een klokmodule of een tweede scherm. Meerde
   - nRF52840: programmeerpoort (SWDIO, SWCLK) om een kapotte bootloader te herstellen
   - ESP32-C3: niet gebruiken, gedeeld met de radio
 
-RST, DIO en CLK werken pas nadat je de vier kleine gaten onder de XIAO met soldeer hebt gevuld. Dit vraagt een platte XIAO.
+**RST, DIO en CLK zijn nog niet verbonden.** Ze werken pas nadat je de vier kleine gaten onder de XIAO (RST, DIO, CLK en een extra GND) met soldeer hebt gevuld. Dit vraagt een platte XIAO en gaat het makkelijkst tijdens het bouwen, zie [Bouwen](build.md). Meet daarna met een multimeter dat elke EXT-pen verbonden is met zijn XIAO-pad en dat er geen kortsluiting met GND is.
 
 ## Voeding
 

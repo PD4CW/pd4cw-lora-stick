@@ -77,6 +77,7 @@ Verwende gutes Flussmittel und gutes Lötzinn.
    - Prüfe die Position, auch die der Akkupads durch die Löcher an der Unterseite.
    - Drehe die Platine um, gib Flussmittel in die Löcher **BAT+** und **BAT−** und fülle sie mit Lötzinn. Halte die Spitze an das Pad und die Lochwand, bis das Lot gut fließt. Schließe die Fläche eben ab.
    - Prüfe, dass BAT+ und BAT− weder untereinander noch mit GND Kurzschluss haben, und löte dann die übrigen Randpads.
+   - **RST, DIO oder CLK an der EXT-Leiste nötig (zum Beispiel für ein GPS)?** Fülle dann auf dieselbe Weise auch die vier kleinen Löcher unter dem XIAO (RST, DIO, CLK und ein zusätzliches GND) mit Lötzinn. Sie haben kein Pad auf der Oberseite der Platine, ohne Lötzinn besteht also keine Verbindung. Prüfe danach mit einem Multimeter, dass jeder EXT-Pin mit seinem XIAO-Pad verbunden ist und kein Kurzschluss nach GND besteht.
 
    **XIAO, auf Stiftleisten:** für Akkubetrieb füge zwei Drähte von BAT und GND an der EXT-Leiste zu den Akkupads des XIAO hinzu.
 2. **Funkmodul:** der M22S kommt auf die inneren Pads, alle anderen Module auf die äußeren Pads. Klebe Kapton-Band über die inneren Pads, bevor du ein großes Modul einsetzt. Bestücke nie zwei Module.

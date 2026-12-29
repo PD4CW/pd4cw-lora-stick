@@ -66,7 +66,7 @@ Sensors such as a BME280 or INA219, a clock module or a second display. Several 
   - nRF52840: programming port (SWDIO, SWCLK) to recover a broken bootloader
   - ESP32-C3: do not use, shared with the radio
 
-RST, DIO and CLK only work after filling the four small holes under the XIAO with solder. This requires a flat XIAO.
+**RST, DIO and CLK are not connected yet.** They only work after you fill the four small holes under the XIAO (RST, DIO, CLK and one extra GND) with solder. This requires a flat XIAO and is easiest to do during assembly, see [Assembly](build.md). Afterwards, measure with a multimeter that each EXT pin is connected to its XIAO pad and that nothing is shorted to GND.
 
 ## Power
 

@@ -66,7 +66,7 @@ Sensoren wie ein BME280 oder INA219, ein Uhrenmodul oder ein zweites Display. Me
   - nRF52840: Programmierschnittstelle (SWDIO, SWCLK), um einen defekten Bootloader wiederherzustellen
   - ESP32-C3: nicht verwenden, mit dem Funkmodul geteilt
 
-RST, DIO und CLK funktionieren erst, nachdem du die vier kleinen Löcher unter dem XIAO mit Lötzinn gefüllt hast. Das erfordert einen flach aufgelöteten XIAO.
+**RST, DIO und CLK sind noch nicht verbunden.** Sie funktionieren erst, nachdem du die vier kleinen Löcher unter dem XIAO (RST, DIO, CLK und ein zusätzliches GND) mit Lötzinn gefüllt hast. Das erfordert einen flach aufgelöteten XIAO und geht am einfachsten beim Aufbau, siehe [Aufbau](build.md). Miss danach mit einem Multimeter, dass jeder EXT-Pin mit seinem XIAO-Pad verbunden ist und kein Kurzschluss nach GND besteht.
 
 ## Stromversorgung
 
