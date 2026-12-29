@@ -71,21 +71,11 @@ def main():
         (DOEL / f"manifest-{mod.lower()}.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         print(f"{mod:13} {band} MHz  start {st:2} dBm  plafond {mx:2} dBm  {fw}")
 
-    # knoppen in index.html vervangen tussen de merktekens
-    knop = ('<esp-web-install-button manifest="manifest-{m}.json"><button slot="activate">Install</button>'
-            '<span slot="unsupported" class="nosupport">Use Chrome, Edge or Opera on a computer (not Firefox or Safari)</span>'
-            '<span slot="not-allowed" class="nosupport">Needs https</span></esp-web-install-button>')
+    # keuzelijst in index.html vervangen tussen de merktekens (een Install-knop, de pagina kiest het manifest)
     rijen = []
-    for band in ("433", "868", "915"):
-        if not any(m[1] == band for m in MODULES):
-            continue
-        rijen.append(f'<h3>{band} MHz</h3>')
-        for mod, b, st, mx, uitleg in MODULES:
-            if b != band:
-                continue
-            grens = f"{st} dBm" if st == mx else f"starts at {st} dBm, max {mx} dBm"
-            rijen.append(f'<div class="opt"><div><b>{mod}</b><small>{uitleg} · {grens}</small></div>{knop.format(m=mod.lower())}</div>')
-    rijen.append('<p><small>Other modules (E22-M22S, E22-900M30S, E22P, E22-M33S) follow.</small></p>' if len(MODULES) < 9 else '')
+    for mod, band, st, mx, uitleg in MODULES:
+        grens = f"{st} dBm" if st == mx else f"starts at {st} dBm, max {mx} dBm"
+        rijen.append(f'<option value="s3:{mod.lower()}" data-desc="{band} MHz &middot; {uitleg} &middot; {grens}">ESP32-S3 + {mod}</option>')
     pagina = DOEL / "index.html"
     s = pagina.read_text(encoding="utf-8")
     a, b = "<!-- MODULES -->", "<!-- /MODULES -->"
