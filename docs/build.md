@@ -73,13 +73,12 @@ Use good flux and good solder.
 
 1. **XIAO, flat**
 
-   (OPTIONAL: **Want RST, DIO or CLK on the EXT header (for example for a GPS)?** Fill the four small holes under the XIAO (RST, DIO, CLK and one extra GND) with solder in the same way. They have no pad on top of the board, so without solder there is no connection. Then check with a multimeter that each EXT pin is connected to its XIAO pad and that nothing is shorted to GND.)
+   (OPTIONAL: **Want RST, DIO or CLK on the EXT header (for example for a GPS)?** Fill the four small holes under the XIAO (RST, DIO, CLK and one extra GND) with solder in the same way as the battery pads. They have no pad on top of the board, so without solder there is no connection. Then solder from the bottom of the stick (you can use cut of pins from a resistor for example to held the solder flow). check with a multimeter that each EXT pin is connected to its XIAO pad and that nothing is shorted to GND.)
    - Tin the battery pads under the XIAO thin and flat, using flux.
    - Place the XIAO on the board, align it and solder one edge pad on the top side.
    - Check the position, also the battery pads through the holes at the bottom.
    - Turn the board over, put flux in the **BAT+** and **BAT−** holes and fill them with solder. Hold the tip against the pad and the wall of the hole until the solder flows well. Finish it flat.
    - Check that BAT+ and BAT− are not shorted to each other or to GND, then solder the other edge pads.
-   - **Want RST, DIO or CLK on the EXT header (for example for a GPS)?** Fill the four small holes under the XIAO (RST, DIO, CLK and one extra GND) with solder in the same way. They have no pad on top of the board, so without solder there is no connection. Then check with a multimeter that each EXT pin is connected to its XIAO pad and that nothing is shorted to GND.
 
    **XIAO, on pins:** for battery use, add two wires from BAT and GND on the EXT header to the battery pads of the XIAO.
 3. **Radio:** the M22S goes on the inner pads, all other modules on the outer pads. Put Kapton tape over the inner pads before fitting a large module. Never fit two modules.
