@@ -72,7 +72,8 @@ Without the board, a basic stick (S3, E22-900M30S, SMA) costs approx. €19. Wit
 Use good flux and good solder.
 
 1. **XIAO, flat**
-   -(OPTIONAL: **Want RST, DIO or CLK on the EXT header (for example for a GPS)?** Fill the four small holes under the XIAO (RST, DIO, CLK and one extra GND) with solder in the same way. They have no pad on top of the board, so without solder there is no connection. Then check with a multimeter that each EXT pin is connected to its XIAO pad and that nothing is shorted to GND.)
+
+   (OPTIONAL: **Want RST, DIO or CLK on the EXT header (for example for a GPS)?** Fill the four small holes under the XIAO (RST, DIO, CLK and one extra GND) with solder in the same way. They have no pad on top of the board, so without solder there is no connection. Then check with a multimeter that each EXT pin is connected to its XIAO pad and that nothing is shorted to GND.)
    - Tin the battery pads under the XIAO thin and flat, using flux.
    - Place the XIAO on the board, align it and solder one edge pad on the top side.
    - Check the position, also the battery pads through the holes at the bottom.
