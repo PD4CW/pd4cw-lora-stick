@@ -12,7 +12,7 @@ Power setting in dBm: for full output, and the maximum.
 | E22-900M22S | 22 | 22 |
 | E22-400M30S | 18 | 18 |
 | E22-900M30S | 18 | 18 |
-| E22P-433M30S | 12 | 12 |
+| E22P-433M30S | 12 | 15 |
 | E22P-868M30S | 10 | 18 |
 | E22P-915M30S | 13 | 18 |
 | E22-400M33S | 21 | 21 |
@@ -24,7 +24,7 @@ The 1 W modules (M30S, E22P) are capped at 18 dBm in our firmware: more gives ha
 - **1 W (M30S):** outer pads, USB 5 V 2 A, 1.1 A from the battery
 - **2 W (M33S):** outer pads, 5 V 3 A on 5V IN or the battery, 2.1 A from the battery
 
-The settings come from the power charts in the Ebyte manuals: [E22](https://www.cdebyte.com/pdf-down.aspx?id=4216) and [E22P](https://www.cdebyte.com/pdf-down.aspx?id=4270). The 9 dBm limit is stated there. For the E22P-433 and E22-400M33S, the maximum is the highest value in the chart.
+The settings come from the power charts in the Ebyte manuals: [E22](https://www.cdebyte.com/pdf-down.aspx?id=4216) and [E22P](https://www.cdebyte.com/pdf-down.aspx?id=4270). The 9 dBm limit is stated there. For the E22-400M33S, the maximum is the highest value in the chart. The E22P-433 chart ends at 12 (1 W); we allow 15: measured about 1.7 dB more (about 1.15 W), where it saturates.
 
 > [!CAUTION]
 > **E22-900M33S (868/915 MHz, 2 W): never use standard firmware on an ESP32-S3 or C3.** It transmits at 22 dBm from the very first start. The limit for this module is **9 dBm**. See [power settings](../firmware/README.md#power-settings).

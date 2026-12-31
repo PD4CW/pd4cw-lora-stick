@@ -12,7 +12,7 @@ Leistungseinstellung in dBm: für die volle Leistung und das Maximum.
 | E22-900M22S | 22 | 22 |
 | E22-400M30S | 18 | 18 |
 | E22-900M30S | 18 | 18 |
-| E22P-433M30S | 12 | 12 |
+| E22P-433M30S | 12 | 15 |
 | E22P-868M30S | 10 | 18 |
 | E22P-915M30S | 13 | 18 |
 | E22-400M33S | 21 | 21 |
@@ -24,7 +24,7 @@ Die 1-W-Module (M30S, E22P) sind in unserer Firmware auf 18 dBm begrenzt: mehr b
 - **1 W (M30S):** äußere Pads, USB 5 V 2 A, 1,1 A aus dem Akku
 - **2 W (M33S):** äußere Pads, 5 V 3 A an 5V IN oder dem Akku, 2,1 A aus dem Akku
 
-Die Einstellungen stammen aus den Leistungsdiagrammen in den Ebyte-Handbüchern: [E22](https://www.cdebyte.com/pdf-down.aspx?id=4216) und [E22P](https://www.cdebyte.com/pdf-down.aspx?id=4270). Die Grenze von 9 dBm ist dort angegeben. Beim E22P-433 und E22-400M33S ist das Maximum der höchste Wert im Diagramm.
+Die Einstellungen stammen aus den Leistungsdiagrammen in den Ebyte-Handbüchern: [E22](https://www.cdebyte.com/pdf-down.aspx?id=4216) und [E22P](https://www.cdebyte.com/pdf-down.aspx?id=4270). Die Grenze von 9 dBm ist dort angegeben. Für den E22-400M33S ist das Maximum der höchste Wert im Diagramm. Das Diagramm des E22P-433 endet bei 12 (1 W); wir erlauben 15: gemessen etwa 1,7 dB mehr (ca. 1,15 W), dort ist er gesättigt.
 
 > [!CAUTION]
 > **E22-900M33S (868/915 MHz, 2 W): nutze auf einem ESP32-S3 oder C3 niemals die Standard-Firmware.** Sie sendet ab dem allerersten Start mit 22 dBm. Die Grenze für dieses Modul liegt bei **9 dBm**. Siehe [Leistungseinstellungen](../../firmware/README.de.md#leistungseinstellungen).

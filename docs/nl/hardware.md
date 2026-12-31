@@ -12,7 +12,7 @@ Vermogensinstelling in dBm: voor het volle vermogen, en het maximum.
 | E22-900M22S | 22 | 22 |
 | E22-400M30S | 18 | 18 |
 | E22-900M30S | 18 | 18 |
-| E22P-433M30S | 12 | 12 |
+| E22P-433M30S | 12 | 15 |
 | E22P-868M30S | 10 | 18 |
 | E22P-915M30S | 13 | 18 |
 | E22-400M33S | 21 | 21 |
@@ -24,7 +24,7 @@ De 1 W-modules (M30S, E22P) zijn in onze firmware begrensd op 18 dBm: meer geeft
 - **1 W (M30S):** buitenste pads, USB 5 V 2 A, 1,1 A uit de accu
 - **2 W (M33S):** buitenste pads, 5 V 3 A op 5V IN of de accu, 2,1 A uit de accu
 
-De instellingen komen uit de vermogensgrafieken in de Ebyte-handleidingen: [E22](https://www.cdebyte.com/pdf-down.aspx?id=4216) en [E22P](https://www.cdebyte.com/pdf-down.aspx?id=4270). De limiet van 9 dBm staat daar vermeld. Voor de E22P-433 en E22-400M33S is het maximum de hoogste waarde in de grafiek.
+De instellingen komen uit de vermogensgrafieken in de Ebyte-handleidingen: [E22](https://www.cdebyte.com/pdf-down.aspx?id=4216) en [E22P](https://www.cdebyte.com/pdf-down.aspx?id=4270). De limiet van 9 dBm staat daar vermeld. Voor de E22-400M33S is het maximum de hoogste waarde in de grafiek. De grafiek van de E22P-433 stopt bij 12 (1 W); wij staan 15 toe: gemeten ongeveer 1,7 dB meer (ca. 1,15 W), daar zit hij vol.
 
 > [!CAUTION]
 > **E22-900M33S (868/915 MHz, 2 W): gebruik nooit standaardfirmware op een ESP32-S3 of C3.** Hij zendt met 22 dBm vanaf de allereerste start. De limiet voor deze module is **9 dBm**. Zie [vermogensinstellingen](../../firmware/README.nl.md#vermogensinstellingen).

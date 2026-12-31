@@ -13,12 +13,15 @@ from pathlib import Path
 BUILD, REPO, VERSIE = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 DOEL = Path(__file__).resolve().parents[2] / "github" / "docs" / "flash"
 ENV = "PD4CW-LoRa-Stick-S3-"
+# MeshCom allows at most 31 characters for an environment name: the E22P environments use the short prefix.
+def env(mod):
+    return ("PD4CW-Stick-S3-" if mod.startswith("E22P") else ENV) + mod
 
 # module, band, start-dBm, plafond-dBm, korte uitleg (Engels, voor de pagina)
 MODULES = [
     ("E22-400M30S", "433", 18, 18, "1 W"),
     ("E22-400M22S", "433", 22, 22, "160 mW"),
-    ("E22P-433M30S", "433", 12, 12, "1 W, leave the E22P 868/915 pads open"),
+    ("E22P-433M30S", "433", 12, 15, "1 W, leave the E22P 868/915 pads open"),
     ("E22-400M33S", "433", 21, 21, "2 W"),
     ("E22-900M30S", "868", 18, 18, "1 W"),
     ("E22-900M22S", "868", 22, 22, "160 mW"),
@@ -43,14 +46,14 @@ def main():
                 f.unlink()
     DOEL.mkdir(parents=True, exist_ok=True)
 
-    eerste = BUILD / (ENV + MODULES[0][0])
+    eerste = BUILD / env(MODULES[0][0])
     gedeeld = {"bootloader.bin": eerste / "bootloader.bin", "partitions.bin": eerste / "partitions.bin",
                "otadata.bin": REPO / "otadata.bin", "safeboot-s3.bin": REPO / "safeboot-s3.bin"}
     for naam, bron in gedeeld.items():
         shutil.copy2(bron, DOEL / naam)
 
     for mod, band, st, mx, _ in MODULES:
-        b = BUILD / (ENV + mod)
+        b = BUILD / env(mod)
         for naam in ("bootloader.bin", "partitions.bin"):  # moeten voor alle modules gelijk zijn
             if md5(b / naam) != md5(DOEL / naam):
                 sys.exit(f"{naam} van {mod} verschilt van {MODULES[0][0]}: niet gedeeld te gebruiken")
