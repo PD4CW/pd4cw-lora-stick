@@ -31,7 +31,7 @@ The settings come from the power charts in the Ebyte manuals: [E22](https://www.
 
 ### E22 or E22P?
 
-Both give 1 W with the same footprint. The E22P has an extra receive amplifier and protection against static discharge (not tested yet). The E22 uses less power while receiving (14 instead of 18 mA), costs less and covers a wider band. The E22P only covers 429-440, 863-873 or 902-928 MHz. For most sticks, the E22 is the better choice.
+Both give 1 W with the same footprint. The E22P adds a SAW filter and receive amplifier: on a roof antenna near DAB transmitters it stayed quiet, the E22 got 11 dB extra noise. The E22 uses less power (14 vs 18 mA), costs less and covers a wider band. Normal location: E22. Mast or roof: E22P.
 
 The E22-900 modules cover both 868 and 915 MHz. The E22-170 modules (150-170 MHz) have the same footprint, but need their own firmware settings and, in most countries, a licence.
 

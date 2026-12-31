@@ -32,7 +32,7 @@ Andere Kombinationen funktionieren eventuell mit eigener Firmware, werden hier a
 - **M22S, 160 mW:** geringster Stromverbrauch; innere Pads, versorgt vom XIAO.
 - **M30S, 1 W:** die Standardwahl.
 - **M33S, 2 W:** größte Reichweite; nutze 5V IN. Beim E22-900M33S: niemals über der Einstellung von 9 dBm (siehe unten).
-- **E22P M30S, 1 W:** zusätzlicher Empfangsverstärker und Schutz vor elektrostatischer Entladung, schmaleres Band. Noch nicht getestet. Verbinde bei 868 und 915 MHz die Pads „E22P 868/915“.
+- **E22P M30S, 1 W:** SAW-Filter und Empfangsverstärker, schmaleres Band; beste Wahl für Mast oder Dach. Verbinde bei 868 und 915 MHz die Pads „E22P 868/915“.
 
 ### Nicht kaufen
 

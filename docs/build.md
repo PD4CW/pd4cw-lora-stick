@@ -32,7 +32,7 @@ Other combinations may work with your own firmware, but are not supported here. 
 - **M22S, 160 mW:** lowest power use; inner pads, powered from the XIAO.
 - **M30S, 1 W:** the standard choice.
 - **M33S, 2 W:** most range; use 5V IN. For the E22-900M33S: never above 9 dBm setting (see below).
-- **E22P M30S, 1 W:** extra receive amplifier and protection against static discharge, narrower band. Not tested yet. On 868 and 915 MHz, join the "E22P 868/915" pads.
+- **E22P M30S, 1 W:** SAW filter and receive amplifier, narrower band; best for a mast or roof. On 868 and 915 MHz, join the "E22P 868/915" pads.
 
 ### Do not buy
 

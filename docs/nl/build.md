@@ -32,7 +32,7 @@ Andere combinaties werken misschien met je eigen firmware, maar worden hier niet
 - **M22S, 160 mW:** laagste stroomverbruik; binnenste pads, gevoed vanuit de XIAO.
 - **M30S, 1 W:** de standaardkeuze.
 - **M33S, 2 W:** meeste bereik; gebruik 5V IN. Voor de E22-900M33S: nooit boven de instelling van 9 dBm (zie hieronder).
-- **E22P M30S, 1 W:** extra ontvangstversterker en bescherming tegen statische ontlading, smallere band. Nog niet getest. Verbind bij 868 en 915 MHz de pads "E22P 868/915".
+- **E22P M30S, 1 W:** SAW-filter en ontvangstversterker, smallere band; beste keus voor mast of dak. Verbind bij 868 en 915 MHz de pads "E22P 868/915".
 
 ### Niet kopen
 

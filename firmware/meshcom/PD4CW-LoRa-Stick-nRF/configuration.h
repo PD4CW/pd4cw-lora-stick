@@ -5,6 +5,8 @@ https://github.com/PD4CW/pd4cw-lora-stick
 
 #pragma once
 
+#define PD4CW_STICK   // PD4CW LoRa Stick: board-specific app/band behaviour in the core patch (no change for other boards)
+
 #include <Arduino.h>
 #include <configuration_global.h>
 

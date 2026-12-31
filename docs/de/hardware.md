@@ -31,7 +31,7 @@ Die Einstellungen stammen aus den Leistungsdiagrammen in den Ebyte-Handbüchern:
 
 ### E22 oder E22P?
 
-Beide liefern 1 W bei gleichem Footprint. Der E22P hat einen zusätzlichen Empfangsverstärker und Schutz vor elektrostatischer Entladung (noch nicht getestet). Der E22 verbraucht beim Empfangen weniger Strom (14 statt 18 mA), ist günstiger und deckt ein breiteres Band ab. Der E22P deckt nur 429-440, 863-873 oder 902-928 MHz ab. Für die meisten Sticks ist der E22 die bessere Wahl.
+Beide liefern 1 W bei gleichem Footprint. Der E22P hat einen SAW-Filter und Empfangsverstärker: an einer Dachantenne nahe DAB-Sendern blieb er ruhig, der E22 bekam 11 dB zusätzliches Rauschen. Der E22 ist sparsamer (14 statt 18 mA), günstiger und breitbandiger. Normaler Standort: E22. Mast oder Dach: E22P.
 
 Die E22-900-Module decken sowohl 868 als auch 915 MHz ab. Die E22-170-Module (150-170 MHz) haben denselben Footprint, brauchen aber eigene Firmware-Einstellungen und in den meisten Ländern eine Lizenz.
 

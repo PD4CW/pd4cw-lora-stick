@@ -12,10 +12,18 @@ index 815a34d..946e5f8 100644
          printhelp("--setboostedgain on/off boosted RX gain\n");
          #endif
 diff --git a/src/commands/cmd_radio.cpp b/src/commands/cmd_radio.cpp
-index 4e1e198..969dcd7 100644
+index 4e1e198..b435d58 100644
 --- a/src/commands/cmd_radio.cpp
 +++ b/src/commands/cmd_radio.cpp
-@@ -67,7 +67,7 @@ static CmdEnd cmdLoradebugOff(CmdCtx &ctx)
+@@ -1,6 +1,7 @@
+ // Console commands: radio parameters, country, hop limit, spectrum, --lora. Table and calling rules: cmd_table.h.
+ #include "cmd_common.h"
+ #include "esp32/pa_control.h"
++#include "country_profile.h"   // PD4CW_STICK: band check in --setctry
+ 
+ // Radio commands: write the chip now. Not during a send, the end of every send applies the settings.
+ static void applyRadioSettings(void)
+@@ -67,7 +68,7 @@ static CmdEnd cmdLoradebugOff(CmdCtx &ctx)
      return CMD_DONE;
  }
  
@@ -24,7 +32,51 @@ index 4e1e198..969dcd7 100644
  static CmdEnd cmdSetboostedgainOn(CmdCtx &ctx)
  {
      bBOOSTEDGAIN = true;
-@@ -659,7 +659,7 @@ extern const CmdRow CMD_ROWS_RADIO[] = {
+@@ -189,6 +190,31 @@ static CmdEnd cmdSetctry(CmdCtx &ctx)
+     // RF-EU-RETIRE-01: EU is retired, --setctry EU sets EU8.
+     iVar = countryCanonical(iVar);
+ 
++    #if defined(PD4CW_STICK)
++    // PD4CW LoRa Stick: the module covers one band (433 MHz modules: SX1268; 868/915 modules: SX1262). A country of the
++    // other band (for example "868" on a 433 MHz stick) would leave the node deaf to the mesh: refuse it.
++    bool pd4cwBandOk = true;
++    float pd4cwFreq = 0;
++    {
++        CountryProfile pc;
++        if(getCountry(iVar) != "none" && countryProfile(iVar, pc))
++        {
++            pd4cwFreq = radioFreqStoredToMhz(pc.freq, radioUnitsIndexed());
++            #if defined(RADIO_SX1268) || defined(BOARD_PD4CW_NRF)
++            pd4cwBandOk = (pd4cwFreq > 400.0f && pd4cwFreq < 520.0f);
++            #else
++            pd4cwBandOk = (pd4cwFreq > 800.0f && pd4cwFreq < 1000.0f);
++            #endif
++        }
++    }
++    if(!pd4cwBandOk)
++    {
++        cmdRefuse("Country %s (%.3f MHz) does not fit the radio module of this stick\n", getCountry(iVar).c_str(), pd4cwFreq);
++        if(ctx.ble)
++            ctx.wantInfo = true;
++    }
++    else
++    #endif
+     if(getCountry(iVar) == "none")
+     {
+         cmdRefuse("Country not allowed <%i>\n", iVar);
+@@ -275,6 +301,11 @@ static CmdEnd cmdTxpower(CmdCtx &ctx)
+     if(iVar < TX_POWER_MIN || iVar > TX_POWER_MAX)
+     {
+         cmdRefuse("txpower %i dBm not between %i and max %i dBm\n", iVar, TX_POWER_MIN, TX_POWER_MAX);
++        #if defined(PD4CW_STICK)
++        // The app drops refusal texts; send the node settings so its slider shows the real (unchanged) power again.
++        if(ctx.ble)
++            sendNodeSetting();
++        #endif
+     }
+     #if TX_POWER_MAX == TX_POWER_SX127X_MAX
+     else
+@@ -659,7 +690,7 @@ extern const CmdRow CMD_ROWS_RADIO[] = {
      {"spectrum", cmdSpectrum},
      {"loradebug on", cmdLoradebugOn},
      {"loradebug off", cmdLoradebugOff},
@@ -111,3 +163,26 @@ index f170583..f584170 100644
  
  #include "spectral_scan.h"
  #include "lora_setchip.h"
+diff --git a/src/commands/cmd_replies.cpp b/src/commands/cmd_replies.cpp
+index 2489aca..d7775ad 100644
+--- a/src/commands/cmd_replies.cpp
++++ b/src/commands/cmd_replies.cpp
+@@ -305,6 +305,18 @@ static void replyInfo(CmdCtx &ctx)
+         // BAT-04 (upstream #1073): third info register for live status, here the battery charge
+         // state. Only sent when known, so boards without a PMU keep their I/IS1 burst unchanged.
+         const BattChargeInfo bci = global_batt_charge;
++        #if defined(PD4CW_STICK)
++        // PD4CW LoRa Stick (no PMU): tell the app "no battery" when the battery detector says so, and "unknown"
++        // otherwise, so a "No Battery" shown earlier disappears again when a cell is fitted (app: BatteryCharge.ts).
++        if(bci.state == BCS_UNKNOWN)
++        {
++            JsonDocument idoc2;
++            idoc2["TYP"] = "IS2";
++            idoc2["CHG"] = battHardwarePresent() ? "unknown" : "no battery";
++            sendBleJsonRegister(idoc2);
++        }
++        else
++        #endif
+         if(bci.state != BCS_UNKNOWN)
+         {
+             JsonDocument idoc2;
