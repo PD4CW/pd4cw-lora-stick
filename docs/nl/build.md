@@ -72,12 +72,13 @@ Zonder printje kost een basisstick (S3, E22-900M30S, SMA) ca. € 19. Met accu, 
 Gebruik goede flux en goed soldeer.
 
 1. **XIAO, plat**
+
+   (OPTIONEEL: **RST, DIO of CLK nodig op de EXT-header (bijvoorbeeld voor een GPS)?** Vul de vier kleine gaten onder de XIAO (RST, DIO, CLK en een extra GND) met soldeer, op dezelfde manier als de accupads. Ze hebben geen pad aan de bovenkant van het printje, dus zonder soldeer is er geen verbinding. Soldeer ze vanaf de onderkant van de stick (een afgeknipt weerstandspootje in het gat helpt het soldeer vloeien). Controleer met een multimeter dat elke EXT-pen verbonden is met zijn XIAO-pad en dat er geen kortsluiting met GND is.)
    - Vertin de accupads onder de XIAO dun en plat, met flux.
    - Plaats de XIAO op het printje, lijn hem uit en soldeer één randpad aan de bovenkant.
    - Controleer de positie, ook van de accupads door de gaten aan de onderkant.
    - Draai het printje om, doe flux in de gaten **BAT+** en **BAT−** en vul ze met soldeer. Houd de punt tegen de pad en de wand van het gat tot het soldeer goed vloeit. Werk het vlak af.
    - Controleer dat BAT+ en BAT− geen kortsluiting hebben met elkaar of met GND, en soldeer dan de overige randpads.
-   - **RST, DIO of CLK nodig op de EXT-header (bijvoorbeeld voor een GPS)?** Vul dan op dezelfde manier ook de vier kleine gaten onder de XIAO (RST, DIO, CLK en een extra GND) met soldeer. Ze hebben geen pad aan de bovenkant van het printje, dus zonder soldeer is er geen verbinding. Controleer daarna met een multimeter dat elke EXT-pen verbonden is met zijn XIAO-pad en dat er geen kortsluiting met GND is.
 
    **XIAO, op pootjes:** voor accugebruik voeg je twee draden toe van BAT en GND op de EXT-header naar de accupads van de XIAO.
 2. **Radio:** de M22S komt op de binnenste pads, alle andere modules op de buitenste pads. Plak Kapton-tape over de binnenste pads voordat je een grote module plaatst. Monteer nooit twee modules.
