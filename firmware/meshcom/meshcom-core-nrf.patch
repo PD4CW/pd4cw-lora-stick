@@ -47,7 +47,7 @@ index 378eae6..b55dd00 100644
      #endif
      byte buffer[1];
 diff --git a/src/nrf52/api_functions.cpp b/src/nrf52/api_functions.cpp
-index a1e4149..572a208 100644
+index a1e4149..e5e3454 100644
 --- a/src/nrf52/api_functions.cpp
 +++ b/src/nrf52/api_functions.cpp
 @@ -14,6 +14,10 @@
@@ -86,7 +86,7 @@ index a1e4149..572a208 100644
 +	_hwConfig.USE_DIO3_TCXO = true;
 +	_hwConfig.TCXO_CTRL_VOLTAGE = TCXO_CTRL_1_8V;
 +#else
-+	_hwConfig.USE_DIO3_TCXO = false;           // E22-400M22S: crystal
++	_hwConfig.USE_DIO3_TCXO = false;           // all E22 modules on this board have a TCXO: every environment sets RADIO_TCXO_VOLTAGE
 +#endif
 +	_hwConfig.USE_DIO3_ANT_SWITCH = false;
 +	_hwConfig.USE_RXEN_ANT_PWR = false;
@@ -171,7 +171,7 @@ index d91bcb2..ee4c6e8 100644
          Wire.begin();
      #elif not defined(USE_HELTEC_T114)
 diff --git a/src/nrf52/nrf52_sleep.cpp b/src/nrf52/nrf52_sleep.cpp
-index a5de75a..950e03a 100644
+index a5de75a..2847c58 100644
 --- a/src/nrf52/nrf52_sleep.cpp
 +++ b/src/nrf52/nrf52_sleep.cpp
 @@ -108,6 +108,10 @@ void nrf52EnterDeepSleep()
@@ -181,7 +181,7 @@ index a5de75a..950e03a 100644
 +    #elif defined(BOARD_PD4CW_NRF)
 +    digitalWrite(LED_GREEN, !LED_STATE_ON);
 +    digitalWrite(LED_BLUE, !LED_STATE_ON);
-+    digitalWrite(PIN_VBAT_EN, HIGH);   // battery divider off
++    digitalWrite(PIN_VBAT_EN, LOW);    // keep the battery divider on (2.8 uA): Seeed warns that P0.14 HIGH puts P0.31 at its 3.6 V limit
      #elif defined(BOARD_FAKETEC_V4)
      digitalWrite(LED_GREEN, !LED_STATE_ON);
      digitalWrite(GPS_EN_PIN, LOW);
