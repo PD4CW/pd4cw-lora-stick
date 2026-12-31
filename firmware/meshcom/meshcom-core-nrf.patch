@@ -134,18 +134,18 @@ index a1e4149..e5e3454 100644
  #elif defined(_VARIANT_ISP4520_)
  	return lora_isp4520_init(SX1262);
 diff --git a/src/nrf52/nrf52_ble.cpp b/src/nrf52/nrf52_ble.cpp
-index b5eb53f..203e72d 100644
+index b5eb53f..fdc3f82 100644
 --- a/src/nrf52/nrf52_ble.cpp
 +++ b/src/nrf52/nrf52_ble.cpp
-@@ -29,7 +29,7 @@
- #include <instrument.h>     // INSTRUMENT_ENABLED
+@@ -30,7 +30,7 @@
  #include <mesh_log.h>
  
--#if !defined(BOARD_FAKETEC_V4)
-+#if !defined(BOARD_FAKETEC_V4) && !defined(BOARD_PD4CW_NRF)
- #include <nrf_soc.h>
+ #if !defined(BOARD_FAKETEC_V4)
+-#include <nrf_soc.h>
++#include <nrf_soc.h>   // PD4CW LoRa Stick: the XIAO nRF52840 has the coil (L3 10 uH, DCC to DEC4), DC-DC on
  
  // Supply the processor from its DC-DC converter instead of the linear regulator: less current for the same work.
+ // Needs the coil at the DCC pin. RAK4631, T114 and T-Echo have it (MeshCore runs all three this way); boards built
 @@ -217,6 +217,10 @@ void init_ble(void)
  	ble_dis.setManufacturer("Insight_SIP");
  

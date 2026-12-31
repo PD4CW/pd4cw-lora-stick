@@ -10,13 +10,15 @@ Vermogensinstelling in dBm: voor het volle vermogen, en het maximum.
 |---|---|---|
 | E22-400M22S | 22 | 22 |
 | E22-900M22S | 22 | 22 |
-| E22-400M30S | 18 | 22 |
-| E22-900M30S | 20 | 22 |
+| E22-400M30S | 18 | 18 |
+| E22-900M30S | 18 | 18 |
 | E22P-433M30S | 12 | 12 |
-| E22P-868M30S | 10 | 22 |
-| E22P-915M30S | 13 | 22 |
+| E22P-868M30S | 10 | 18 |
+| E22P-915M30S | 13 | 18 |
 | E22-400M33S | 21 | 21 |
 | **E22-900M33S** | **8** | **9** |
+
+De 1 W-modules (M30S, E22P) zijn in onze firmware begrensd op 18 dBm: meer geeft nauwelijks extra vermogen, alleen meer stroom en warmte. De app kan niet hoger.
 
 - **160 mW (M22S):** binnenste pads, USB 5 V 2 A, 0,12 A uit de accu tijdens zenden
 - **1 W (M30S):** buitenste pads, USB 5 V 2 A, 1,1 A uit de accu

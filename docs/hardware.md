@@ -10,13 +10,15 @@ Power setting in dBm: for full output, and the maximum.
 |---|---|---|
 | E22-400M22S | 22 | 22 |
 | E22-900M22S | 22 | 22 |
-| E22-400M30S | 18 | 22 |
-| E22-900M30S | 20 | 22 |
+| E22-400M30S | 18 | 18 |
+| E22-900M30S | 18 | 18 |
 | E22P-433M30S | 12 | 12 |
-| E22P-868M30S | 10 | 22 |
-| E22P-915M30S | 13 | 22 |
+| E22P-868M30S | 10 | 18 |
+| E22P-915M30S | 13 | 18 |
 | E22-400M33S | 21 | 21 |
 | **E22-900M33S** | **8** | **9** |
+
+The 1 W modules (M30S, E22P) are capped at 18 dBm in our firmware: more gives hardly any extra power, only more current and heat. The app cannot set more.
 
 - **160 mW (M22S):** inner pads, USB 5 V 2 A, 0.12 A from the battery while transmitting
 - **1 W (M30S):** outer pads, USB 5 V 2 A, 1.1 A from the battery

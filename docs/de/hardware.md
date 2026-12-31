@@ -10,13 +10,15 @@ Leistungseinstellung in dBm: für die volle Leistung und das Maximum.
 |---|---|---|
 | E22-400M22S | 22 | 22 |
 | E22-900M22S | 22 | 22 |
-| E22-400M30S | 18 | 22 |
-| E22-900M30S | 20 | 22 |
+| E22-400M30S | 18 | 18 |
+| E22-900M30S | 18 | 18 |
 | E22P-433M30S | 12 | 12 |
-| E22P-868M30S | 10 | 22 |
-| E22P-915M30S | 13 | 22 |
+| E22P-868M30S | 10 | 18 |
+| E22P-915M30S | 13 | 18 |
 | E22-400M33S | 21 | 21 |
 | **E22-900M33S** | **8** | **9** |
+
+Die 1-W-Module (M30S, E22P) sind in unserer Firmware auf 18 dBm begrenzt: mehr bringt kaum zusätzliche Leistung, nur mehr Strom und Wärme. Die App kann nicht höher einstellen.
 
 - **160 mW (M22S):** innere Pads, USB 5 V 2 A, 0,12 A aus dem Akku beim Senden
 - **1 W (M30S):** äußere Pads, USB 5 V 2 A, 1,1 A aus dem Akku

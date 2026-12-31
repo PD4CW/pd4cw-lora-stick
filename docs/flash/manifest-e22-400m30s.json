@@ -1,6 +1,6 @@
 {
   "name": "MeshCom for the PD4CW LoRa Stick, XIAO ESP32-S3 + E22-400M30S",
-  "version": "4.41a-pd4cw-20261229a",
+  "version": "4.41a-pd4cw-20261231a",
   "new_install_prompt_erase": true,
   "builds": [
     {
