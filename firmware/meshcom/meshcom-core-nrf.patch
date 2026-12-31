@@ -1,18 +1,24 @@
 diff --git a/src/batt_function_old.cpp b/src/batt_function_old.cpp
-index 0f9fbee..0377cb9 100644
+index 0f9fbee..6b6d6f4 100644
 --- a/src/batt_function_old.cpp
 +++ b/src/batt_function_old.cpp
-@@ -454,6 +454,9 @@ static float battRawHeltecSwitched(void)
+@@ -454,6 +454,15 @@ static float battRawHeltecSwitched(void)
  static float battRawNrf52Rak(void)
  {
  	analogReference(AR_INTERNAL_3_0);
 +#if defined(BOARD_PD4CW_NRF)
-+	analogReadResolution(12);   // XIAO nRF52840: 1 M / 510 k divider, enable pin P0.14 held low in initVariant()
++	analogReadResolution(12);   // XIAO nRF52840: 1 M / 510 k divider on P0.31, enable pin P0.14 must be LOW
++	// P0.14 was found back as a floating input after boot (DIR=0): the divider then has no ground, P0.31 sees the
++	// cell through 1 M and the ADC sits at full scale (8.88 V, or 0 V after the no-battery detector). Drive it
++	// low before every reading. LOW is also the safe state (Seeed: HIGH puts P0.31 at its 3.6 V limit).
++	pinMode(PIN_VBAT_EN, OUTPUT);
++	digitalWrite(PIN_VBAT_EN, LOW);
++	delay(2);   // let the 1 M / 510 k divider settle
 +#endif
  
  	uint32_t adc_reading = 0;
  	//Multisampling
-@@ -467,7 +470,11 @@ static float battRawNrf52Rak(void)
+@@ -467,7 +476,11 @@ static float battRawNrf52Rak(void)
  
  	//printfdeb("Raw: %d\n", adc_reading);
  
@@ -134,7 +140,7 @@ index a1e4149..e5e3454 100644
  #elif defined(_VARIANT_ISP4520_)
  	return lora_isp4520_init(SX1262);
 diff --git a/src/nrf52/nrf52_ble.cpp b/src/nrf52/nrf52_ble.cpp
-index b5eb53f..fdc3f82 100644
+index b5eb53f..67e0da9 100644
 --- a/src/nrf52/nrf52_ble.cpp
 +++ b/src/nrf52/nrf52_ble.cpp
 @@ -30,7 +30,7 @@
@@ -157,6 +163,20 @@ index b5eb53f..fdc3f82 100644
  #elif defined(BOARD_FAKETEC_V4)
  	ble_dis.setManufacturer("FakeTec");
  
+@@ -273,7 +277,13 @@ void init_ble(void)
+ 	 * https://developer.apple.com/library/content/qa/qa1931/_index.html
+ 	 */
+ 	Bluefruit.Advertising.restartOnDisconnect(true);
++#if defined(BOARD_PD4CW_NRF)
++	// PD4CW LoRa Stick (battery node): slow mode 1022.5 ms (Apple-recommended value) instead of 152.5 ms, about 50 uA less.
++	// Fast mode (20 ms, first 15 s after start and after every disconnect) is unchanged, so the app still finds it at once.
++	Bluefruit.Advertising.setInterval(32, 1636); // in unit of 0.625 ms
++#else
+ 	Bluefruit.Advertising.setInterval(32, 244); // in unit of 0.625 ms
++#endif
+ 	Bluefruit.Advertising.setFastTimeout(15);	// number of seconds in fast mode
+ 	// Bluefruit.Advertising.start(60);			// 0 = Don't stop advertising
+ 	{
 diff --git a/src/nrf52/nrf52_main.cpp b/src/nrf52/nrf52_main.cpp
 index d91bcb2..ee4c6e8 100644
 --- a/src/nrf52/nrf52_main.cpp
