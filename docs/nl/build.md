@@ -44,7 +44,7 @@ Gebruik goede flux en goed soldeer.
    - Controleer BAT+ en BAT− op kortsluiting (onderling en met GND), soldeer dan de overige randpads.
 
    **XIAO op pootjes:** twee draden van BAT en GND (EXT-header) naar de accupads van de XIAO.
-2. **Radio:** M22S op de binnenste pads, alle andere op de buitenste pads. Kaptontape over de binnenste pads onder een grote module. Nooit twee modules. Controleer eerst de [vermogensinstellingen](../../firmware/README.nl.md#vermogensinstellingen).
+2. **Radio:** M22S op de binnenste pads, alle andere op de buitenste pads. Kaptontape over de binnenste pads onder een grote module (altijd onder een E22P: die heeft pads aan de onderkant). Nooit twee modules. Controleer eerst de [vermogensinstellingen](../../firmware/README.nl.md#vermogensinstellingen).
 3. **Alleen E22P-868 of -915:** pads "E22P 868/915" dichtsolderen vóór het scherm.
 4. **SMA:** soldeerbout van 60 W of meer, boven en onder solderen.
 5. **OLED, pinrijen, JST:** OLED-pootjes aan de onderkant vlak afknippen (de houder past erover).

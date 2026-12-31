@@ -44,7 +44,7 @@ Verwende gutes Flussmittel und gutes Lötzinn.
    - BAT+ und BAT− auf Kurzschluss prüfen (untereinander und gegen GND), dann die übrigen Randpads löten.
 
    **XIAO auf Stiftleisten:** zwei Drähte von BAT und GND (EXT-Leiste) zu den Akkupads des XIAO.
-2. **Funkmodul:** M22S auf die inneren Pads, alle anderen auf die äußeren. Kapton-Band über die inneren Pads unter einem großen Modul. Nie zwei Module. Prüfe zuerst die [Leistungseinstellungen](../../firmware/README.de.md#leistungseinstellungen).
+2. **Funkmodul:** M22S auf die inneren Pads, alle anderen auf die äußeren. Kapton-Band über die inneren Pads unter einem großen Modul (immer unter einem E22P: er hat Pads an der Unterseite). Nie zwei Module. Prüfe zuerst die [Leistungseinstellungen](../../firmware/README.de.md#leistungseinstellungen).
 3. **Nur E22P-868 oder -915:** Pads „E22P 868/915“ vor dem Display verlöten.
 4. **SMA:** Lötkolben mit 60 W oder mehr, oben und unten löten.
 5. **OLED, Stiftleisten, JST:** OLED-Pins unten bündig kürzen (der Halter passt darüber).

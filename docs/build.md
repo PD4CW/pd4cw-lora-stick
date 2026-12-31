@@ -44,7 +44,7 @@ Use good flux and good solder.
    - Check BAT+ and BAT− for shorts (to each other and GND), then solder the other edge pads.
 
    **XIAO on pins:** add two wires from BAT and GND (EXT header) to the battery pads of the XIAO.
-2. **Radio:** M22S on the inner pads, all others on the outer pads. Kapton tape over the inner pads under a large module. Never two modules. Check the [power settings](../firmware/README.md#power-settings) first.
+2. **Radio:** M22S on the inner pads, all others on the outer pads. Kapton tape over the inner pads under a large module (always under an E22P: it has pads on its bottom). Never two modules. Check the [power settings](../firmware/README.md#power-settings) first.
 3. **E22P-868 or -915 only:** join the "E22P 868/915" pads before fitting the OLED.
 4. **SMA:** iron of 60 W or more, solder top and bottom.
 5. **OLED, headers, JST:** cut the OLED pins flush at the bottom (the holder fits over them).
