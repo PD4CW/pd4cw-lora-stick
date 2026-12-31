@@ -3,9 +3,9 @@
 # Beheer op afstand met PoE en een Raspberry Pi
 
 > [!NOTE]
-> Dit is een idee dat nog niet is getest.
+> Een idee, nog niet getest.
 
-Eén netwerkkabel naar de mast of zolder is genoeg. Een PoE-splitter voedt een Raspberry Pi en de stick. Via de Pi update je de firmware, lees je het log en reset je de stick, ook met de accu erin. Valt PoE uit, dan draait de stick door op de accu.
+Eén netwerkkabel naar de mast of zolder: een PoE-splitter voedt een Raspberry Pi en de stick. Via de Pi werk je bij, lees je het logboek en reset je de stick. Valt PoE uit, dan draait de stick door op zijn accu.
 
 ```mermaid
 flowchart TD
@@ -16,36 +16,24 @@ flowchart TD
     R -- GPIO naar RST --> L
 ```
 
-- **PoE-splitter naar Pi:** 5 V, minstens 4 A (802.3at), met een netwerkstekker voor de Pi
-- **PoE-splitter naar 5V IN:** voedt de stick en laadt de accu
-- **Pi-USB naar XIAO, alleen data:** knip de 5 V-draad in de USB-kabel door, anders voeden de twee voedingen elkaar
-- **Pi-GPIO naar EXT RST:** via 1 kΩ; vul eerst het RST-gat onder de XIAO met soldeer
+- PoE-splitter: 5 V, minimaal 4 A (802.3at), met netwerkstekker voor de Pi
+- USB-kabel Pi naar XIAO: alleen data (5 V-draad doorknippen)
+- GPIO van de Pi naar EXT RST via 1 kΩ (eerst het RST-gaatje onder de XIAO met soldeer vullen)
 
-## Kan de Pi de stick via USB voeden?
-
-Piekstroom bij 5 V, in ampère:
+**Voeding via de USB van de Pi?** Piekstroom op 5 V (A):
 
 | | M22S | 1 W | 2 W |
 |---|---|---|---|
-| Geen accu | 0,25 | 1,0 | 1,8 |
+| Zonder accu | 0,25 | 1,0 | 1,8 |
 | Langzaam laden | 0,6 | 1,4 | 2,2 |
 | Normaal laden | 1,25 | 2,0 | 2,8 |
 
-Alle USB-poorten samen leveren 1,2 A op een Pi 4 en 1,6 A op een Pi 5 met een voeding van 5 A. Verbind voor langzaam laden de twee pads met het opschrift "slow charge" op de stick met soldeer. Dan werkt een M22S op beide, en een module van 1 W op een Pi 5. Een ESP32-C3 neemt tijdens het laden ongeveer 0,3 A meer, vanwege zijn eigen lader.
+Een Pi 4 levert 1,2 A over alle USB-poorten, een Pi 5 1,6 A (met 5 A-voeding). Met "slow charge" dicht werkt een M22S op beide en een 1 W-module op een Pi 5. Anders 5V IN gebruiken.
 
-Levert de Pi genoeg, gebruik dan een gewone USB-kabel en laat 5V IN leeg. Voed de stick in alle andere gevallen via 5V IN.
-
-## Reset
-
-Laat de GPIO een ingang. Trek hem 0,2 s laag om te resetten, bijvoorbeeld met GPIO17:
+**Reset:** laat de GPIO een ingang, maak hem 0,2 s laag, nooit hoog sturen:
 
 ```bash
 pinctrl set 17 op dl; sleep 0.2; pinctrl set 17 ip pn
 ```
 
-Stuur de pin nooit hoog.
-
-## Update
-
-- **ESP32-S3 en C3:** gebruik `esptool` via USB.
-- **nRF52840:** reset twee keer snel achter elkaar. Het printje verschijnt dan als USB-schijf. Kopieer het `.uf2`-bestand erheen.
+**Bijwerken:** S3 en C3 met `esptool` over USB; nRF52840: twee keer snel resetten en het `.uf2`-bestand naar de schijf kopiëren.

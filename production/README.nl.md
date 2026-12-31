@@ -3,24 +3,18 @@
 # Het printje bestellen
 
 > [!WARNING]
-> De eerste printjes worden geproduceerd, maar zijn nog niet volledig getest. Nu bestellen is op eigen risico. Komt ook beschikbaar via PD4CW zodra het getest en goedgekeurd is.
+> De eerste printjes worden geproduceerd en zijn nog niet volledig getest: nu bestellen is op eigen risico. Na goedkeuring zijn ze ook bij PD4CW te krijgen.
 
-## Bestanden
+Bestanden: `gerbers.zip` (printje), `BOM_JLC.csv` (onderdelen), `CPL_JLC.csv` (plaatsing).
 
-- `gerbers.zip`: het printje
-- `BOM_JLC.csv`: onderdelenlijst
-- `CPL_JLC.csv`: plaatsingslijst
+## Bij JLCPCB
 
-## Instellingen bij JLCPCB
+1. Upload `gerbers.zip`: 2 lagen, 1,6 mm, 1 oz, HASL of ENIG. De plaatjes tonen groen met ENIG. Andere kleuren kunnen de montage-opties of de prijs veranderen: controleer vóór het betalen.
+2. Zet **PCB Assembly** aan: Economic, bovenkant. Upload BOM en CPL.
+3. Controleer de plaatsingsweergave:
+   - pen 1 van U3, U4, U5, U7, Q1, Q2, Q3, Q4
+   - streep op D1, D2, D3 en LED1 (kathode naar U4)
+   - SW1 en SW2
+   - tooling holes, als JLCPCB ze toevoegt: niet in het antennegebied of op sporen
 
-1. Upload `gerbers.zip`.
-2. Kies 2 lagen, 1,6 mm, 1 oz koper en HASL- of ENIG-afwerking. De plaatjes tonen groen met ENIG, zoals besteld. Andere kleuren kunnen de assemblage-opties of de prijs veranderen (paars met ENIG dwingt bijvoorbeeld Standard-assemblage af): kijk wat JLCPCB aanbiedt voordat je betaalt.
-3. Zet **PCB Assembly** aan: Economic, bovenkant.
-4. Upload de BOM- en CPL-bestanden.
-5. Controleer het plaatsingsvoorbeeld voordat je betaalt:
-   - pin 1 van U3, U4, U5, U7, Q1, Q2, Q3 en Q4
-   - de streep op D1, D2 en D3, en op LED1 (kathode richting U4)
-   - de positie van SW1 en SW2
-   - tooling holes: JLCPCB kan ze toevoegen. Zorg dat ze niet in het antennegebied of op banen liggen.
-
-JLCPCB monteert 43 kleine onderdelen. De XIAO, radio, accuhouder en connectors worden met de hand gesoldeerd, zie de [bouwhandleiding](../docs/nl/build.md).
+JLCPCB plaatst 43 kleine onderdelen. XIAO, radio, houder en connectoren soldeer je zelf: [bouwhandleiding](../docs/nl/build.md).

@@ -1,26 +1,20 @@
 #### [Nederlands](README.nl.md) · [English](README.md) · **Deutsch**
 
-# Die Platine bestellen
+# Platine bestellen
 
 > [!WARNING]
-> Die ersten Platinen werden gefertigt, sind aber noch nicht vollständig getestet. Eine Bestellung jetzt erfolgt auf eigenes Risiko. Sie werden auch über PD4CW erhältlich sein, sobald sie getestet und freigegeben sind.
+> Die ersten Platinen werden produziert und sind noch nicht vollständig getestet: eine Bestellung jetzt erfolgt auf eigenes Risiko. Nach der Freigabe gibt es sie auch bei PD4CW.
 
-## Dateien
+Dateien: `gerbers.zip` (Platine), `BOM_JLC.csv` (Bauteile), `CPL_JLC.csv` (Bestückung).
 
-- `gerbers.zip`: die Platine
-- `BOM_JLC.csv`: Stückliste
-- `CPL_JLC.csv`: Bestückungsliste
+## Bei JLCPCB
 
-## Einstellungen bei JLCPCB
+1. `gerbers.zip` hochladen: 2 Lagen, 1,6 mm, 1 oz, HASL oder ENIG. Die Bilder zeigen Grün mit ENIG. Andere Farben können Bestückungsoptionen oder Preis ändern: vor dem Bezahlen prüfen.
+2. **PCB Assembly** einschalten: Economic, Oberseite. BOM und CPL hochladen.
+3. Bestückungsvorschau prüfen:
+   - Pin 1 von U3, U4, U5, U7, Q1, Q2, Q3, Q4
+   - Streifen auf D1, D2, D3 und LED1 (Kathode zu U4)
+   - SW1 und SW2
+   - Tooling Holes, falls JLCPCB sie hinzufügt: nicht im Antennenbereich oder auf Leiterbahnen
 
-1. Lade `gerbers.zip` hoch.
-2. Wähle 2 Lagen, 1,6 mm, 1 oz Kupfer und HASL- oder ENIG-Oberfläche. Die Bilder zeigen Grün mit ENIG, wie bestellt. Andere Farben können die Bestückungsoptionen oder den Preis ändern (zum Beispiel erzwingt Lila mit ENIG die Standard-Bestückung): prüfe vor der Zahlung, was JLCPCB anbietet.
-3. Schalte **PCB Assembly** ein: Economic, Oberseite.
-4. Lade die BOM- und CPL-Dateien hoch.
-5. Prüfe die Bestückungsvorschau, bevor du bezahlst:
-   - Pin 1 von U3, U4, U5, U7, Q1, Q2, Q3 und Q4
-   - der Streifen an D1, D2 und D3 sowie an LED1 (Kathode Richtung U4)
-   - die Position von SW1 und SW2
-   - Tooling Holes: JLCPCB kann sie hinzufügen. Stelle sicher, dass sie nicht im Antennenbereich oder auf Leiterbahnen liegen.
-
-JLCPCB bestückt 43 kleine Bauteile. XIAO, Funkmodul, Akkuhalter und Steckverbinder werden von Hand gelötet, siehe die [Bauanleitung](../docs/de/build.md).
+JLCPCB bestückt 43 kleine Bauteile. XIAO, Funkmodul, Halter und Stecker lötest du selbst: [Bauanleitung](../docs/de/build.md).

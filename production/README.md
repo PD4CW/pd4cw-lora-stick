@@ -3,24 +3,18 @@
 # Ordering the board
 
 > [!WARNING]
-> The first boards are being produced, but have not yet been fully tested. Ordering now is at your own risk. Will also be available through PD4CW when tested and approved.
+> The first boards are being produced and not yet fully tested: ordering now is at your own risk. Boards will also be available from PD4CW once approved.
 
-## Files
+Files: `gerbers.zip` (board), `BOM_JLC.csv` (parts), `CPL_JLC.csv` (placement).
 
-- `gerbers.zip`: the board
-- `BOM_JLC.csv`: parts list
-- `CPL_JLC.csv`: placement list
+## At JLCPCB
 
-## Settings at JLCPCB
+1. Upload `gerbers.zip`: 2 layers, 1.6 mm, 1 oz, HASL or ENIG. Pictures show green with ENIG. Other colours can change assembly options or price: check before paying.
+2. Switch on **PCB Assembly**: Economic, top side. Upload BOM and CPL.
+3. Check the placement preview:
+   - pin 1 of U3, U4, U5, U7, Q1, Q2, Q3, Q4
+   - stripe on D1, D2, D3 and LED1 (cathode towards U4)
+   - SW1 and SW2
+   - tooling holes, if added: not in the antenna area or on tracks
 
-1. Upload `gerbers.zip`.
-2. Choose 2 layers, 1.6 mm, 1 oz copper and HASL or ENIG finish. The pictures show green with ENIG, as ordered. Other colors can change the assembly options or the price (for example purple with ENIG forces Standard assembly): check what JLCPCB offers before paying.
-3. Switch on **PCB Assembly**: Economic, top side.
-4. Upload the BOM and CPL files.
-5. Check the placement preview before paying:
-   - pin 1 of U3, U4, U5, U7, Q1, Q2, Q3 and Q4
-   - the stripe on D1, D2 and D3, and on LED1 (cathode towards U4)
-   - the position of SW1 and SW2
-   - tooling holes: JLCPCB may add them. Make sure they are not in the antenna area or on tracks.
-
-JLCPCB fits 43 small parts. The XIAO, radio, battery holder and connectors are soldered by hand, see the [build guide](../docs/build.md).
+JLCPCB fits 43 small parts. XIAO, radio, holder and connectors are soldered by hand: [build guide](../docs/build.md).
