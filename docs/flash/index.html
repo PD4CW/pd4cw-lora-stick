@@ -24,15 +24,20 @@
   .lang summary { cursor: pointer; font-weight: 600; }
   .nosupport { color: #c0392b; }
   [hidden] { display: none !important; }
+  .talen { margin: 0 0 10px; font-size: .95em; }
+  .talen a { cursor: pointer; }
+  [data-l] { display: none; }
+  html[lang=en] [data-l=en], html[lang=nl] [data-l=nl], html[lang=de] [data-l=de] { display: revert; }
 </style>
 </head>
 <body>
-<h1>PD4CW LoRa Stick: install MeshCom</h1>
+<p class="talen"><a data-set="nl">Nederlands</a> &middot; <a data-set="en">English</a> &middot; <a data-set="de">Deutsch</a></p>
+<h1><span data-l="en">PD4CW LoRa Stick: install MeshCom</span><span data-l="nl">PD4CW LoRa Stick: MeshCom installeren</span><span data-l="de">PD4CW LoRa Stick: MeshCom installieren</span></h1>
 <p class="sub">MeshCom 4.41a &middot; <a href="https://github.com/PD4CW/pd4cw-lora-stick">GitHub</a></p>
 
-<div class="warn"><b>Works in Chrome, Edge or Opera on a computer</b> (not Firefox, Safari or a phone).<br>Fit the antenna or a 50 &Omega; load before the radio gets power.</div>
+<div class="warn"><span data-l="en"><b>Works in Chrome, Edge or Opera on a computer</b> (not Firefox, Safari or a phone).<br>Fit the antenna or a 50 &Omega; load before the radio gets power.</span><span data-l="nl"><b>Werkt in Chrome, Edge of Opera op een computer</b> (niet Firefox, Safari of een telefoon).<br>Sluit de antenne of een 50 &Omega;-belasting aan voordat de radio stroom krijgt.</span><span data-l="de"><b>Funktioniert in Chrome, Edge oder Opera auf einem Computer</b> (nicht Firefox, Safari oder einem Telefon).<br>Schließe die Antenne oder eine 50-&Omega;-Last an, bevor das Funkmodul Strom bekommt.</span></div>
 
-<h2>1. Choose your stick</h2>
+<h2><span data-l="en">1. Choose your stick</span><span data-l="nl">1. Kies je stick</span><span data-l="de">1. Wähle deinen Stick</span></h2>
 <div class="card">
 <select id="pick">
 <optgroup label="XIAO ESP32-S3">
@@ -40,21 +45,21 @@
 <option value="s3:e22-400m30s" data-desc="433 MHz &middot; 1 W &middot; 18 dBm">ESP32-S3 + E22-400M30S</option>
 <!-- /MODULES -->
 </optgroup>
-<optgroup label="XIAO nRF52840 (lowest power, new)">
+<optgroup label="XIAO nRF52840">
 <option value="nrf:e22-400m22s" data-desc="433 MHz &middot; 160 mW &middot; starts at 22 dBm, max 22 dBm">nRF52840 + E22-400M22S</option>
 <option value="nrf:e22-400m30s" data-desc="433 MHz &middot; 1 W &middot; 18 dBm">nRF52840 + E22-400M30S</option>
 </optgroup>
 </select>
 <small id="desc"></small>
-<esp-web-install-button id="s3btn"><button slot="activate">Install</button><span slot="unsupported" class="nosupport">Use Chrome, Edge or Opera on a computer (not Firefox or Safari)</span><span slot="not-allowed" class="nosupport">Needs https</span></esp-web-install-button>
+<esp-web-install-button id="s3btn"><button slot="activate">Install</button><span slot="unsupported" class="nosupport"><span data-l="en">Use Chrome, Edge or Opera on a computer (not Firefox or Safari)</span><span data-l="nl">Gebruik Chrome, Edge of Opera op een computer (niet Firefox of Safari)</span><span data-l="de">Nutze Chrome, Edge oder Opera auf einem Computer (nicht Firefox oder Safari)</span></span><span slot="not-allowed" class="nosupport">Needs https</span></esp-web-install-button>
 <button id="nrfbtn" class="inst" hidden>Install</button>
-<button id="nrfstep2" class="inst" hidden>Step 2: choose the stick again</button>
+<button id="nrfstep2" class="inst" hidden><span data-l="en">Step 2: choose the stick again</span><span data-l="nl">Stap 2: kies de stick opnieuw</span><span data-l="de">Schritt 2: Stick erneut wählen</span></button>
 <div id="nrfstate"></div>
 <progress id="nrfbar" value="0" max="1" hidden></progress>
 </div>
 
-<h2>2. Install</h2>
-<div data-for="s3">
+<h2><span data-l="en">2. Install</span><span data-l="nl">2. Installeren</span><span data-l="de">2. Installieren</span></h2>
+<div data-for="s3" data-l="en">
 <ol>
   <li>Set the slide switch on the stick to the <b>right</b> ("S3/C3&gt;"): then MeshCom reads the battery voltage.</li>
   <li>Connect the XIAO ESP32-S3 to the computer with a USB-C data cable.</li>
@@ -64,7 +69,7 @@
 </ol>
 <p><small>No port, or it will not connect? Hold the tiny button <b>B</b> (BOOT) on the XIAO itself, not the button on the stick, plug in USB, release B and click Install again.</small></p>
 </div>
-<div data-for="nrf" hidden>
+<div data-for="nrf" data-l="en" hidden>
 <ol>
   <li>Set the slide switch on the stick to the <b>left</b> ("&lt;nRF").</li>
   <li>Connect the XIAO nRF52840 to the computer with a USB-C data cable.</li>
@@ -74,17 +79,7 @@
 <p><small>No luck? Press the reset button twice quickly: a drive appears. Drag <a href="meshcom-nrf-e22-400M22S.uf2">the M22S .uf2</a> or <a href="meshcom-nrf-e22-400M30S.uf2">the M30S .uf2</a> onto it. There is no Wi-Fi on the nRF version: gateway and updates go through the phone.</small></p>
 </div>
 
-<h2>3. After installing</h2>
-<ol>
-  <li>Open the MeshCom app and scan for devices. Yours starts with <b>MC-</b>.</li>
-  <li>Pair with the code <b>000000</b>.</li>
-  <li>In the node settings, enter your call sign, with an SSID, for example <b>PD4CW-1</b>.</li>
-  <li>Band (433 MHz) and power already match your module. Change them only if you know why.</li>
-  <li>Wait for the first position beacon (a few minutes after start). Gateways in range pick it up and it appears on aprs.fi.</li>
-</ol>
-
-<details class="lang"><summary>Nederlands</summary>
-<div data-for="s3">
+<div data-for="s3" data-l="nl">
 <ol>
   <li>Zet het schuifje op de stick naar <b>rechts</b> ("S3/C3&gt;"): dan meet MeshCom de accuspanning.</li>
   <li>Sluit de XIAO ESP32-S3 met een USB-C-datakabel aan op de computer.</li>
@@ -94,19 +89,16 @@
 </ol>
 <p><small>Geen poort of geen verbinding? Houd het kleine knopje <b>B</b> (BOOT) op de XIAO zelf ingedrukt, steek USB in, laat B los en klik opnieuw op Install.</small></p>
 </div>
-<div data-for="nrf" hidden>
+<div data-for="nrf" data-l="nl" hidden>
 <ol>
   <li>Zet het schuifje op de stick naar <b>links</b> ("&lt;nRF").</li>
   <li>Sluit de XIAO nRF52840 met een USB-C-datakabel aan op de computer.</li>
   <li>Klik op <b>Install</b> en kies de stick. Hij start opnieuw op in de bootloader; Chrome vraagt dan nog een keer om een poort: klik op <b>Step 2</b> en kies de stick opnieuw.</li>
   <li>Wacht ongeveer een minuut tot hij klaar is. De stick start zelf opnieuw. Voor de zekerheid: USB-kabel eruit en er weer in.</li>
 </ol>
+<p><small>Lukt het niet? Druk twee keer snel op de resetknop: er verschijnt een schijf. Sleep <a href="meshcom-nrf-e22-400M22S.uf2">het M22S-.uf2-bestand</a> of <a href="meshcom-nrf-e22-400M30S.uf2">het M30S-.uf2-bestand</a> erop. De nRF-versie heeft geen wifi: gateway en updates gaan via de telefoon.</small></p>
 </div>
-<p><b>Daarna:</b> MeshCom-app, zoek apparaten (<b>MC-</b>), koppel met <b>000000</b>, vul je roepnaam in met SSID (bijvoorbeeld <b>PD4CW-1</b>). Band en vermogen staan al goed. Het eerste positiebaken komt een paar minuten na het starten.</p>
-</details>
-
-<details class="lang"><summary>Deutsch</summary>
-<div data-for="s3">
+<div data-for="s3" data-l="de">
 <ol>
   <li>Stelle den Schiebeschalter auf dem Stick nach <b>rechts</b> ("S3/C3&gt;"): dann misst MeshCom die Akkuspannung.</li>
   <li>Verbinde den XIAO ESP32-S3 mit einem USB-C-Datenkabel mit dem Computer.</li>
@@ -116,27 +108,59 @@
 </ol>
 <p><small>Kein Port oder keine Verbindung? Die kleine Taste <b>B</b> (BOOT) auf dem XIAO selbst gedrückt halten, USB einstecken, B loslassen und erneut auf Install klicken.</small></p>
 </div>
-<div data-for="nrf" hidden>
+<div data-for="nrf" data-l="de" hidden>
 <ol>
   <li>Stelle den Schiebeschalter auf dem Stick nach <b>links</b> ("&lt;nRF").</li>
   <li>Verbinde den XIAO nRF52840 mit einem USB-C-Datenkabel mit dem Computer.</li>
   <li>Klicke auf <b>Install</b> und wähle den Stick. Er startet im Bootloader neu; Chrome fragt dann noch einmal nach einem Port: auf <b>Step 2</b> klicken und den Stick erneut wählen.</li>
   <li>Warte etwa eine Minute. Der Stick startet von selbst neu. Zur Sicherheit: USB-Kabel abziehen und wieder einstecken.</li>
 </ol>
+<p><small>Klappt es nicht? Drücke zweimal schnell die Reset-Taste: ein Laufwerk erscheint. Ziehe <a href="meshcom-nrf-e22-400M22S.uf2">die M22S-.uf2-Datei</a> oder <a href="meshcom-nrf-e22-400M30S.uf2">die M30S-.uf2-Datei</a> darauf. Die nRF-Version hat kein WLAN: Gateway und Updates laufen über das Telefon.</small></p>
 </div>
-<p><b>Danach:</b> MeshCom-App, Geräte suchen (<b>MC-</b>), koppeln mit <b>000000</b>, Rufzeichen mit SSID eintragen (zum Beispiel <b>PD4CW-1</b>). Band und Leistung passen schon. Das erste Positionsbaken kommt einige Minuten nach dem Start.</p>
-</details>
 
-<h2>Updates</h2>
-<p data-for="s3">Click Install again for your module without ticking Erase device: your settings stay. Or update from MeshCom itself (<code>--ota-update</code>, over Wi-Fi) with the firmware file of your module from this folder (for example <a href="meshcom-e22-400m30s.bin">meshcom-e22-400m30s.bin</a>).</p>
-<p data-for="nrf" hidden>Click Install again: your settings stay.</p>
-<p><small>MeshCom &copy; ICSSW, MIT license; the board variants and the small patches for this board are in <a href="https://github.com/PD4CW/pd4cw-lora-stick/tree/main/firmware/meshcom">firmware/meshcom</a>.</small></p>
+<h2><span data-l="en">3. After installing</span><span data-l="nl">3. Na het installeren</span><span data-l="de">3. Nach der Installation</span></h2>
+<ol data-l="en">
+  <li>Open the MeshCom app and scan for devices. Yours starts with <b>MC-</b>.</li>
+  <li>Pair with the code <b>000000</b>.</li>
+  <li>In the node settings, enter your call sign, with an SSID, for example <b>PD4CW-1</b>.</li>
+  <li>Band (433 MHz) and power already match your module. Change them only if you know why.</li>
+  <li>Wait for the first position beacon (a few minutes after start). Gateways in range pick it up and it appears on aprs.fi.</li>
+</ol>
+<ol data-l="nl">
+  <li>Open de MeshCom-app en zoek apparaten. De jouwe begint met <b>MC-</b>.</li>
+  <li>Koppel met de code <b>000000</b>.</li>
+  <li>Vul in de node-instellingen je roepnaam in, met een SSID, bijvoorbeeld <b>PD4CW-1</b>.</li>
+  <li>Band (433 MHz) en vermogen passen al bij je module. Verander ze alleen als je weet waarom.</li>
+  <li>Wacht op het eerste positiebaken (een paar minuten na het starten). Gateways in de buurt vangen het op en het verschijnt op aprs.fi.</li>
+</ol>
+<ol data-l="de">
+  <li>Öffne die MeshCom-App und suche nach Geräten. Deines beginnt mit <b>MC-</b>.</li>
+  <li>Koppeln mit dem Code <b>000000</b>.</li>
+  <li>Trage in den Node-Einstellungen dein Rufzeichen mit SSID ein, zum Beispiel <b>PD4CW-1</b>.</li>
+  <li>Band (433 MHz) und Leistung passen schon zu deinem Modul. Ändere sie nur, wenn du weißt warum.</li>
+  <li>Warte auf das erste Positionsbaken (einige Minuten nach dem Start). Gateways in Reichweite empfangen es, und es erscheint auf aprs.fi.</li>
+</ol>
+
+
+
+<h2><span data-l="en">Updates</span><span data-l="nl">Bijwerken</span><span data-l="de">Aktualisieren</span></h2>
+<p data-for="s3" data-l="en">Click Install again for your module without ticking Erase device: your settings stay. Or update from MeshCom itself (<code>--ota-update</code>, over Wi-Fi) with the firmware file of your module from this folder (for example <a href="meshcom-e22-400m30s.bin">meshcom-e22-400m30s.bin</a>).</p>
+<p data-for="nrf" data-l="en" hidden>Click Install again: your settings stay.</p>
+<p data-for="s3" data-l="nl">Klik opnieuw op Install voor je module zonder Erase device aan te vinken: je instellingen blijven. Of werk bij vanuit MeshCom zelf (<code>--ota-update</code>, via wifi) met het firmwarebestand van je module uit deze map (bijvoorbeeld <a href="meshcom-e22-400m30s.bin">meshcom-e22-400m30s.bin</a>).</p>
+<p data-for="nrf" data-l="nl" hidden>Klik opnieuw op Install: je instellingen blijven.</p>
+<p data-for="s3" data-l="de">Klicke erneut auf Install für dein Modul, ohne Erase device anzuhaken: deine Einstellungen bleiben. Oder aktualisiere aus MeshCom selbst (<code>--ota-update</code>, über WLAN) mit der Firmware-Datei deines Moduls aus diesem Ordner (zum Beispiel <a href="meshcom-e22-400m30s.bin">meshcom-e22-400m30s.bin</a>).</p>
+<p data-for="nrf" data-l="de" hidden>Klicke erneut auf Install: deine Einstellungen bleiben.</p>
+<p><small>MeshCom &copy; ICSSW, MIT license; <span data-l="en">the board variants and the small patches for this board are in</span><span data-l="nl">de bordvarianten en de kleine patches voor dit printje staan in</span><span data-l="de">die Board-Varianten und die kleinen Patches für diese Platine liegen in</span> <a href="https://github.com/PD4CW/pd4cw-lora-stick/tree/main/firmware/meshcom">firmware/meshcom</a>.</small></p>
 
 <script src="nrf-dfu.js"></script>
 <script>
 (function(){
   const st=document.getElementById('nrfstate'), bar=document.getElementById('nrfbar'), b2=document.getElementById('nrfstep2');
-  const say=t=>{st.innerHTML='<small>'+t+'</small>'};
+  const LANG=()=>document.documentElement.lang;
+  const TX={en:{},nl:{'Choose the stick in the list.':'Kies de stick in de lijst.','Restarting the stick into its bootloader...':'De stick start opnieuw op in de bootloader...','Now click the button below and choose the stick again.':'Klik nu op de knop hieronder en kies de stick opnieuw.','Done. The stick restarts by itself. Look for MC-... in the MeshCom app.':'Klaar. De stick start zelf opnieuw. Zoek MC-... in de MeshCom-app.','Use Chrome, Edge or Opera on a computer (not Firefox or Safari).':'Gebruik Chrome, Edge of Opera op een computer (niet Firefox of Safari).','Sending':'Versturen','Error: ':'Fout: '},
+    de:{'Choose the stick in the list.':'Wähle den Stick in der Liste.','Restarting the stick into its bootloader...':'Der Stick startet im Bootloader neu...','Now click the button below and choose the stick again.':'Klicke jetzt unten auf die Taste und wähle den Stick erneut.','Done. The stick restarts by itself. Look for MC-... in the MeshCom app.':'Fertig. Der Stick startet von selbst neu. Suche MC-... in der MeshCom-App.','Use Chrome, Edge or Opera on a computer (not Firefox or Safari).':'Nutze Chrome, Edge oder Opera auf einem Computer (nicht Firefox oder Safari).','Sending':'Senden','Error: ':'Fehler: '}};
+  const tr=t=>{const d=TX[LANG()]||{};for(const k in d){t=t.split(k).join(d[k]);}return t;};
+  const say=t=>{st.innerHTML='<small>'+tr(t)+'</small>'};
   const filters=[{usbVendorId:0x239A},{usbVendorId:0x2886}];
   let busy=false;
   async function get(n){const [a,d]=await Promise.all([fetch('nrf-'+n+'.bin'),fetch('nrf-'+n+'.dat')]);return [new Uint8Array(await a.arrayBuffer()),new Uint8Array(await d.arrayBuffer())];}
@@ -174,7 +198,10 @@
   const pick=document.getElementById('pick'), desc=document.getElementById('desc'), s3=document.getElementById('s3btn'), nb=document.getElementById('nrfbtn'), b2=document.getElementById('nrfstep2'), bar=document.getElementById('nrfbar');
   function update(){
     const [kind,mod]=pick.value.split(':');
-    desc.innerHTML=pick.selectedOptions[0].dataset.desc||'';
+    let dsc=pick.selectedOptions[0].dataset.desc||''; const lg=document.documentElement.lang;
+    if(lg==='nl') dsc=dsc.replace('starts at','start op').replace(', leave the E22P 868/915 pads open',', laat de E22P 868/915-pads open').replace(', solder the E22P 868/915 pads',', soldeer de E22P 868/915-pads dicht');
+    if(lg==='de') dsc=dsc.replace('starts at','startet mit').replace(', leave the E22P 868/915 pads open',', E22P-868/915-Pads offen lassen').replace(', solder the E22P 868/915 pads',', E22P-868/915-Pads verlöten');
+    desc.innerHTML=dsc;
     s3.hidden=kind!=='s3'; nb.hidden=kind!=='nrf';
     if(kind==='s3') s3.setAttribute('manifest','manifest-'+mod+'.json');
     document.querySelectorAll('[data-for]').forEach(e=>e.hidden=e.dataset.for!==kind);
@@ -182,9 +209,15 @@
     try{history.replaceState(null,'','#'+pick.value)}catch(e){}
   }
   pick.onchange=update;
+  function setLang(l){document.documentElement.lang=l;try{localStorage.setItem('pd4cw-lang',l)}catch(e){}
+    document.querySelectorAll('.talen a').forEach(a=>{a.style.fontWeight=a.dataset.set===l?'700':'400';a.style.textDecoration=a.dataset.set===l?'none':'underline';});
+    document.title={en:'PD4CW LoRa Stick: install MeshCom',nl:'PD4CW LoRa Stick: MeshCom installeren',de:'PD4CW LoRa Stick: MeshCom installieren'}[l]; update();}
+  document.querySelectorAll('.talen a').forEach(a=>a.onclick=()=>setLang(a.dataset.set));
+  let l0=new URLSearchParams(location.search).get('lang'); try{l0=l0||localStorage.getItem('pd4cw-lang')}catch(e){}
+  l0=l0||((navigator.language||'en').slice(0,2)); if(!['en','nl','de'].includes(l0)) l0='en';
   const h=location.hash.slice(1); if(h&&[...pick.options].some(o=>o.value===h)) pick.value=h;
   nb.onclick=()=>window.nrfStart(pick.value.split(':')[1]);
-  update();
+  setLang(l0);
 })();
 </script>
 </body>
