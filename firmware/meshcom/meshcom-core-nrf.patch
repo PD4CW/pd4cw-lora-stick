@@ -140,7 +140,7 @@ index a1e4149..e5e3454 100644
  #elif defined(_VARIANT_ISP4520_)
  	return lora_isp4520_init(SX1262);
 diff --git a/src/nrf52/nrf52_ble.cpp b/src/nrf52/nrf52_ble.cpp
-index b5eb53f..67e0da9 100644
+index b5eb53f..7fdc470 100644
 --- a/src/nrf52/nrf52_ble.cpp
 +++ b/src/nrf52/nrf52_ble.cpp
 @@ -30,7 +30,7 @@
@@ -152,7 +152,26 @@ index b5eb53f..67e0da9 100644
  
  // Supply the processor from its DC-DC converter instead of the linear regulator: less current for the same work.
  // Needs the coil at the DCC pin. RAK4631, T114 and T-Echo have it (MeshCore runs all three this way); boards built
-@@ -217,6 +217,10 @@ void init_ble(void)
+@@ -88,6 +88,9 @@ BLEDis ble_dis;
+ 
+ // Connect callback
+ void connect_callback(uint16_t conn_handle);
++#if defined(BOARD_PD4CW_NRF)
++bool pd4cwBleConnected(void) { return Bluefruit.connected() > 0; }   // for the soft idle LED pulse in nrf52_main
++#endif
+ // Disconnect callback
+ void disconnect_callback(uint16_t conn_handle, uint8_t reason);
+ // Uart RX callback
+@@ -188,7 +191,7 @@ void init_ble(void)
+ 	// RAK4631 - nRF52840 max 4dBm
+ 	Bluefruit.setTxPower(0);
+ 
+-#if NO_BLE_LED > 0
++#if NO_BLE_LED > 0 || defined(BOARD_PD4CW_NRF)   // PD4CW LoRa Stick: no bright BLE blink; the loop gives a soft idle pulse instead
+ 	Bluefruit.autoConnLed(false);
+ 	digitalWrite(LED_BLUE, !LED_STATE_ON);
+ #endif
+@@ -217,6 +220,10 @@ void init_ble(void)
  	ble_dis.setManufacturer("Insight_SIP");
  
  	ble_dis.setModel("ISP4520");
@@ -163,22 +182,8 @@ index b5eb53f..67e0da9 100644
  #elif defined(BOARD_FAKETEC_V4)
  	ble_dis.setManufacturer("FakeTec");
  
-@@ -273,7 +277,13 @@ void init_ble(void)
- 	 * https://developer.apple.com/library/content/qa/qa1931/_index.html
- 	 */
- 	Bluefruit.Advertising.restartOnDisconnect(true);
-+#if defined(BOARD_PD4CW_NRF)
-+	// PD4CW LoRa Stick (battery node): slow mode 1022.5 ms (Apple-recommended value) instead of 152.5 ms, about 50 uA less.
-+	// Fast mode (20 ms, first 15 s after start and after every disconnect) is unchanged, so the app still finds it at once.
-+	Bluefruit.Advertising.setInterval(32, 1636); // in unit of 0.625 ms
-+#else
- 	Bluefruit.Advertising.setInterval(32, 244); // in unit of 0.625 ms
-+#endif
- 	Bluefruit.Advertising.setFastTimeout(15);	// number of seconds in fast mode
- 	// Bluefruit.Advertising.start(60);			// 0 = Don't stop advertising
- 	{
 diff --git a/src/nrf52/nrf52_main.cpp b/src/nrf52/nrf52_main.cpp
-index d91bcb2..ee4c6e8 100644
+index d91bcb2..790bfa0 100644
 --- a/src/nrf52/nrf52_main.cpp
 +++ b/src/nrf52/nrf52_main.cpp
 @@ -1130,7 +1130,7 @@ void nrf52setup()
@@ -190,6 +195,42 @@ index d91bcb2..ee4c6e8 100644
          Wire.setPins(PIN_WIRE_SDA, PIN_WIRE_SCL);
          Wire.begin();
      #elif not defined(USE_HELTEC_T114)
+@@ -1681,6 +1681,25 @@ void loraWebWaitService(void)
+ }
+ #endif
+ 
++#if defined(BOARD_PD4CW_NRF)
++// PD4CW LoRa Stick: instead of the bright BLE blink (autoConnLed is off), a short soft pulse (about 3 % brightness,
++// 150 ms) every 10 s while no phone is connected. Off while connected. The app's board LED setting wins when on.
++extern bool pd4cwBleConnected(void);
++static void pd4cwIdlePulse(void)
++{
++    static uint32_t t0 = 0;
++    static bool on = false;
++    const uint32_t now = millis();
++    if (boardLedModeGet() != 0 || pd4cwBleConnected())   // 0 = BOARD_LED_MODE_OFF
++    {
++        if (on) { analogWrite(LED_BLUE, 255); on = false; }   // active low: 255 = dark
++        return;
++    }
++    if (!on && now - t0 >= 10000) { analogWrite(LED_BLUE, 247); on = true; t0 = now; }   // about 3 % on
++    else if (on && now - t0 >= 150) { analogWrite(LED_BLUE, 255); on = false; }
++}
++#endif
++
+ void nrf52loop()
+ {
+     INSTR_LOOPTICK();
+@@ -1692,6 +1711,9 @@ void nrf52loop()
+     remoteLedTick();   // RM "led flash" pattern (LED-07)
+     #endif
+     boardLedTick();    // --board led heartbeat; no-op without BOARD_LED
++    #if defined(BOARD_PD4CW_NRF)
++    pd4cwIdlePulse();  // soft blue pulse every 10 s while no phone is connected and the board LED is off
++    #endif
+ 
+     // BP-01/BP-04: close a back-pressure episode with QRV once the TX ring
+     // has drained, even when no further user message arrives to observe it.
 diff --git a/src/nrf52/nrf52_sleep.cpp b/src/nrf52/nrf52_sleep.cpp
 index a5de75a..2847c58 100644
 --- a/src/nrf52/nrf52_sleep.cpp
