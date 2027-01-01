@@ -3,7 +3,7 @@
 # Beheer op afstand met PoE en een Raspberry Pi
 
 > [!NOTE]
-> Een idee, nog niet getest.
+> Getest op een Raspberry Pi 3B+ met PoE HAT: S3 met een 1 W-module aan één USB-kabel. De S3 wordt via USB bijgewerkt en gereset, een RST-draad is niet nodig.
 
 Eén netwerkkabel naar de mast of zolder: een PoE-splitter voedt een Raspberry Pi en de stick. Via de Pi werk je bij, lees je het logboek en reset je de stick. Valt PoE uit, dan draait de stick door op zijn accu.
 
@@ -29,6 +29,12 @@ flowchart TD
 | Normaal laden | 1,25 | 2,0 | 2,8 |
 
 Een Pi 4 levert 1,2 A over alle USB-poorten, een Pi 5 1,6 A (met 5 A-voeding). Met "slow charge" dicht werkt een M22S op beide en een 1 W-module op een Pi 5. Anders 5V IN gebruiken.
+
+**Pi 3B+ via USB:** de USB valt uit boven 1,2 A. Een 1 W-module werkt alleen met wifi uit op de stick:
+- geen wifi-netwerk invullen in de app (en wifi-AP uit laten), of
+- op de Pi: `printf -- '--wifi off confirm\r\n' > /dev/ttyACM0`
+
+Een 2 W-module altijd via 5V IN (draadjes van de 5V- en GND-pinnen van de Pi). Nog niet getest.
 
 **Reset:** laat de GPIO een ingang, maak hem 0,2 s laag, nooit hoog sturen:
 

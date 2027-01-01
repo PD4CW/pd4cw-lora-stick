@@ -3,7 +3,7 @@
 # Remote management with PoE and a Raspberry Pi
 
 > [!NOTE]
-> An idea, not tested yet.
+> Tested on a Raspberry Pi 3B+ with PoE HAT: S3 with a 1 W module on one USB cable. The S3 is updated and reset over USB, no RST wire needed.
 
 One network cable to the mast or attic: a PoE splitter powers a Raspberry Pi and the stick. Through the Pi you update, read the log and reset the stick. If PoE fails, the stick runs on its battery.
 
@@ -29,6 +29,12 @@ flowchart TD
 | Normal charging | 1.25 | 2.0 | 2.8 |
 
 A Pi 4 gives 1.2 A over all USB ports, a Pi 5 1.6 A (5 A supply). With "slow charge" joined, an M22S works on both and a 1 W module on a Pi 5. Otherwise use 5V IN.
+
+**Pi 3B+ over USB:** its USB cuts out above 1.2 A. A 1 W module only works with Wi-Fi off on the stick:
+- enter no Wi-Fi network in the app (and leave Wi-Fi AP off), or
+- on the Pi: `printf -- '--wifi off confirm\r\n' > /dev/ttyACM0`
+
+A 2 W module always needs 5V IN (wires from the Pi's 5 V and GND pins). Not tested.
 
 **Reset:** keep the GPIO an input, pull it low for 0.2 s, never drive it high:
 
