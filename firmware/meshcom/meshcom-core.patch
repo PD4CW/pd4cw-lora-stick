@@ -1,3 +1,22 @@
+diff --git a/platformio.ini b/platformio.ini
+index afe6e49..1b1296d 100644
+--- a/platformio.ini
++++ b/platformio.ini
+@@ -403,6 +403,14 @@ build_src_filter =
+ 	+<esp32/esp32_flash.cpp>
+ 	+<settings_schema.cpp>
+ 
++; PD4CW LoRa Stick: Safeboot with the stick's own update page (shown after the app's OTA Update button)
++[env:esp32-S3-safeboot-pd4cw]
++extends = env:esp32-S3-safeboot
++build_flags =
++	${env:esp32-S3-safeboot.build_flags}
++	-D PD4CW_STICK=1
++custom_filename = safeboot-s3-pd4cw
++
+ ; --- Opt-in host test environment (NOT in default_envs; no firmware impact) ---
+ ; Runs the hardware-independent external-radio protocol unit tests on the host:
+ ;   pio test -e native_extradio
 diff --git a/src/batt_functions.cpp b/src/batt_functions.cpp
 index f78fc47..514d6ae 100644
 --- a/src/batt_functions.cpp
@@ -47,6 +66,230 @@ index 815a34d..946e5f8 100644
              defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
          printhelp("--setboostedgain on/off boosted RX gain\n");
          #endif
+diff --git a/src/commands/cmd_manage.cpp b/src/commands/cmd_manage.cpp
+index a8c43ea..c5716d9 100644
+--- a/src/commands/cmd_manage.cpp
++++ b/src/commands/cmd_manage.cpp
+@@ -257,10 +257,219 @@ static __attribute__((noinline)) bool auSchedCommand(const char *arg)
+ #endif
+ 
+ #if defined(ESP32)
++#if defined(PD4CW_STICK)
++#include <Preferences.h>
++#include "mc_text.h"   // mcSet
++extern bool hasIPaddress;   // udp_functions.cpp
++extern int isPhoneReady;    // BLE: the app is connected and ready
++// PD4CW LoRa Stick: the app's OTA button (--ota-update) prepares the update before the stick goes to Safeboot.
++// The app already asked "Boot into OTA Mode now?", so OK means "update". An update staged in the background
++// (see pd4cwBgStage) is installed at once; otherwise the stick checks its GitHub releases (Wi-Fi) and downloads
++// and verifies the image for this very build first. The result goes to NVS "pd4cw" res = install / latest /
++// fail / nowifi, then the stick restarts into its Safeboot. "install": Safeboot installs right away and its page
++// shows the progress; the new firmware then shows "Updated" on its web address for 3 minutes (pd4cwDoneTick).
++// Otherwise the page says Up to date / No internet / Update failed and the stick returns to the app by itself.
++// Bluetooth stays up until the restart.
++static uint8_t  s_pdOta = 0;        // 0 idle, 1 checking, 2 downloading
++static uint32_t s_pdOtaT0 = 0;
++static void pd4cwOtaToSafeboot(const char *res, bool install)
++{
++    if(!install) fwNetClearRecord();   // Safeboot must not find a record it would apply by itself
++    Preferences pp;
++    if(pp.begin("pd4cw", false)) { pp.putString("res", res); pp.putUChar("ask", 0); pp.end(); }
++    Serial.printf("[AU];ota-button;%s\n", res);
++    auRebootToSafeboot();   // does not return on success
++}
++static void pd4cwOtaReady(const char *tag)
++{
++    // same order as --update apply: the "hand" marker before the reboot (old-Safeboot guard)
++    if(fwNetVerifyPending(tag) || !fwNetMarkHandover(tag)) { pd4cwOtaToSafeboot("fail", false); return; }
++    pd4cwOtaToSafeboot("install", true);
++    fwNetUnmarkHandover();   // only reached when the reboot did not happen
++}
++static void pd4cwOtaStart(void)
++{
++    if(s_pdOta != 0) return;
++    // an update staged in the background (valid, for this env, newer than the running one): straight to the page
++    FwNetStatus st; fwNetGetStatus(st);
++    if(st.state == FWS_BUSY)   // a background check or download is running: wait for its result
++    {
++        s_pdOta = (st.job == FWJ_DOWNLOAD) ? 2 : 1; s_pdOtaT0 = millis();
++        return;
++    }
++    {
++        FwStageRecord rec;
++        if(fwNetLoadRecord(rec)) { pd4cwOtaReady(rec.tag); return; }
++    }
++    if(!hasIPaddress || !fwNetStart(FWJ_CHECK, 0)) { pd4cwOtaToSafeboot("nowifi", false); return; }
++    s_pdOta = 1; s_pdOtaT0 = millis();
++}
++// Background staging: when the stick's daily update check (always on, "notify") finds a newer, installable
++// release for this env that is not staged yet, it is downloaded and verified right away, never installed. Only
++// one update is ever staged: a download first drops the previous record. One attempt per tag and boot.
++static void pd4cwBgStage(void)
++{
++    static uint32_t s_t = 0;
++    static char s_tried[24] = "";
++    if(millis() - s_t < 5000) return;
++    s_t = millis();
++    if(!hasIPaddress) return;
++    FwNetStatus st; fwNetGetStatus(st);
++    if(st.state != FWS_DONE_OK || st.job != FWJ_CHECK) return;
++    if(!st.availNewer || !st.installable || st.availTag[0] == '\0') return;
++    if(st.staged && strncmp(st.stagedTag, st.availTag, 23) == 0) return;
++    if(strncmp(s_tried, st.availTag, 23) == 0) return;
++    snprintf(s_tried, sizeof(s_tried), "%s", st.availTag);
++    bool ok = fwNetStart(FWJ_DOWNLOAD, 0);
++    Serial.printf("[AU];bg-stage;%s;%s\n", st.availTag, ok ? "start" : "refused");
++}
++// "Updated" page: Safeboot leaves NVS "pd4cw"/"done" = tag after a successful install. For the first 3 minutes
++// after that boot every request to the stick's address gets this small page instead of the web interface, so
++// whoever followed the app's "open the browser" hint sees the result. With the web server on, web_functions.cpp
++// asks pd4cwDonePage(); with it off, a small server of its own answers on port 80 for those 3 minutes.
++static char s_pdDone[24] = "";
++static bool s_pdDoneRead = false;
++static WiFiServer s_pdDoneSrv(80);
++static bool s_pdDoneSrvOn = false;
++static bool pd4cwDoneActive(void)
++{
++    if(!s_pdDoneRead)
++    {
++        s_pdDoneRead = true;
++        Preferences pp;
++        if(pp.begin("pd4cw", false))
++        {
++            pp.getString("done", s_pdDone, sizeof(s_pdDone));
++            if(pp.isKey("done")) pp.remove("done");
++            pp.end();
++        }
++    }
++    return s_pdDone[0] != '\0' && millis() < 180000UL;
++}
++static void pd4cwDoneSend(WiFiClient &c, bool prep)
++{
++    uint32_t t0 = millis(); int nl = 0;   // read the request (up to the empty line), so the close is clean
++    while(millis() - t0 < 800 && c.connected())
++    {
++        if(!c.available()) { delay(2); continue; }
++        char ch = c.read();
++        if(ch == '\n') { if(++nl >= 2) break; } else if(ch != '\r') nl = 0;
++    }
++    c.print(F("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
++        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
++        "<link rel=\"icon\" href=\"data:,\"><title>Update</title><style>body{margin:0;background:#14171c;color:#e8ebef;"
++        "font:16px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}"
++        "main{width:100%;max-width:420px;padding:28px 18px;flex:1}.b{color:#8e98a4;font-size:13px;letter-spacing:.06em;text-transform:uppercase;text-align:center}"
++        ".c{font-size:30px;font-weight:700;margin:4px 0 22px;text-align:center}.k{background:#1c2128;border:1px solid #2c333d;border-radius:14px;padding:24px 20px;text-align:center}"
++        ".i{width:54px;height:54px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:28px;background:rgba(46,154,95,.15);color:#2e9a5f}"
++        ".g{font-size:22px;font-weight:650;margin:0 0 6px}.v{color:#8e98a4;font-size:15px;margin:0}.v b{color:#e8ebef}"
++        "footer{color:#8e98a4;font-size:12px;padding:0 0 18px}footer a{color:#8e98a4}</style></head><body><main><div class=\"b\">PD4CW LoRa Stick</div><div class=\"c\">"));
++    c.print(meshcom_settings.node_call);
++    if(prep)   // check / download running: wait here, continue to the Safeboot page (JSON) once it answers
++        c.print(F("</div><div class=\"k\"><p class=\"g\">Preparing update&hellip;</p><p class=\"v\">This takes about half a minute.<br>Keep this page open.</p></div></main>"
++            "<script>setInterval(function(){fetch('/pd4cw/info',{cache:'no-store'}).then(function(r){return r.json()}).then(function(){location.replace('/')}).catch(function(){})},2000)</script>"));
++    else
++    {
++        c.print(F("</div><div class=\"k\"><div class=\"i\">&#10003;</div><p class=\"g\">Updated</p><p class=\"v\"><b>"));
++        c.print(s_pdDone);
++        c.print(F("</b><br>Reconnect in the app.</p></div></main>"));
++    }
++    c.print(F("<footer><a href=\"https://github.com/PD4CW/pd4cw-lora-stick\">github.com/PD4CW/pd4cw-lora-stick</a></footer></body></html>"));
++    c.flush();
++    delay(5);
++}
++bool pd4cwDonePage(WiFiClient &c)   // web_functions.cpp, before the normal web interface
++{
++    bool prep = s_pdOta != 0;
++    if(!prep && !pd4cwDoneActive()) return false;
++    pd4cwDoneSend(c, prep);
++    return true;
++}
++static void pd4cwDoneTick(void)
++{
++    static uint32_t s_t = 0;
++    if(millis() - s_t < 50) return;
++    s_t = millis();
++    bool want = !bWEBSERVER && hasIPaddress && WiFi.status() == WL_CONNECTED && (s_pdOta != 0 || pd4cwDoneActive());
++    if(want && !s_pdDoneSrvOn) { s_pdDoneSrv.begin(); s_pdDoneSrvOn = true; }
++    else if(!want && s_pdDoneSrvOn) { s_pdDoneSrv.stop(); s_pdDoneSrvOn = false; }
++    if(!s_pdDoneSrvOn) return;
++    WiFiClient c = s_pdDoneSrv.available();
++    if(c) { pd4cwDoneSend(c, s_pdOta != 0); c.stop(); }
++}
++// One message to the app per new version, once it is staged: "Firmware vX is ready. Install: ...". Sent when
++// the phone is (or next gets) connected; NVS "pd4cw"/"noted" keeps the tag, so it never repeats after a restart.
++static void pd4cwReadyNote(void)
++{
++    static uint32_t s_t = 0;
++    static char s_noted[24] = "";
++    static bool s_read = false;
++    if(millis() - s_t < 5000) return;
++    s_t = millis();
++    if(!isPhoneReady) return;
++    FwNetStatus st; fwNetGetStatus(st);
++    if(st.state == FWS_BUSY || !st.staged || st.stagedTag[0] == '\0') return;
++    Preferences pp;
++    if(!s_read) { if(pp.begin("pd4cw", true)) { pp.getString("noted", s_noted, sizeof(s_noted)); pp.end(); } s_read = true; }
++    if(strncmp(s_noted, st.stagedTag, 23) == 0) return;
++    char text[96];
++    snprintf(text, sizeof(text), "Firmware %s is ready. Install: Settings > OTA Update.", st.stagedTag);
++    uint8_t buf[MAX_MSG_LEN_PHONE];
++    struct aprsMessage m;
++    initAPRS(m, ':');
++    m.msg_len = 0;
++    m.payload_type = ':';
++    m.msg_id = millis();
++    mcSet(m.msg_destination_path, sizeof(m.msg_destination_path), meshcom_settings.node_call);
++    mcSet(m.msg_destination_call, sizeof(m.msg_destination_call), meshcom_settings.node_call);
++    mcSet(m.msg_source_path, sizeof(m.msg_source_path), "UPDATE");
++    mcSet(m.msg_payload, sizeof(m.msg_payload), text);
++    m.msg_app_offline = false;
++    encodeAPRS(buf, m);
++    addBLEOutBuffer(buf, m.msg_len);
++    snprintf(s_noted, sizeof(s_noted), "%s", st.stagedTag);
++    if(pp.begin("pd4cw", false)) { pp.putString("noted", s_noted); pp.end(); }
++    Serial.printf("[AU];ready-note;%s\n", s_noted);
++}
++void pd4cwOtaTick(void)
++{
++    pd4cwDoneTick();
++    pd4cwReadyNote();
++    if(s_pdOta == 0) { pd4cwBgStage(); return; }
++    FwNetStatus st; fwNetGetStatus(st);
++    if(st.state == FWS_BUSY)
++    {
++        if(millis() - s_pdOtaT0 > 10UL*60UL*1000UL) { s_pdOta = 0; pd4cwOtaToSafeboot("fail", false); }
++        return;
++    }
++    if(s_pdOta == 1)
++    {
++        if(st.state == FWS_DONE_FAIL)
++        {
++            s_pdOta = 0;
++            pd4cwOtaToSafeboot(strncmp(st.lastErr, "http 404", 8) == 0 ? "latest" : "fail", false);
++            return;
++        }
++        if(!(st.availNewer && st.availTag[0] != '\0')) { s_pdOta = 0; pd4cwOtaToSafeboot("latest", false); return; }
++        if(st.staged && strncmp(st.stagedTag, st.availTag, 23) == 0) { s_pdOta = 0; pd4cwOtaReady(st.stagedTag); return; }
++        if(!st.installable || !fwNetStart(FWJ_DOWNLOAD, 0)) { s_pdOta = 0; pd4cwOtaToSafeboot("fail", false); return; }
++        s_pdOta = 2; s_pdOtaT0 = millis();
++        return;
++    }
++    s_pdOta = 0;   // download finished
++    if(st.state == FWS_DONE_OK && st.staged) pd4cwOtaReady(st.stagedTag);
++    else pd4cwOtaToSafeboot("fail", false);
++}
++#endif
++
+ static CmdEnd cmdOtaUpdate(CmdCtx &ctx)
+ {
+     if(cmdRefusedOff(ctx.msg, "ota-update"))
+         return CMD_DONE;
++#if defined(PD4CW_STICK)
++    pd4cwOtaStart();
++    return CMD_DONE;
++#endif
+ 
+     // OTA-SAFEBOOT-01 (#1300), operator D1 (b): an old Safeboot is reported, the update proceeds
+     if(fwManualOtaDecide(fwNetSafebootVersion(), AU_SAFEBOOT_MIN, fwNetSafebootOld()) == FWOTA_WARN_OLD)
 diff --git a/src/commands/cmd_radio.cpp b/src/commands/cmd_radio.cpp
 index 4e1e198..b435d58 100644
 --- a/src/commands/cmd_radio.cpp
@@ -145,7 +388,7 @@ index 2489aca..d7775ad 100644
          {
              JsonDocument idoc2;
 diff --git a/src/esp32/esp32_main.cpp b/src/esp32/esp32_main.cpp
-index 9e8080b..2e18cb5 100644
+index 9e8080b..b7b2274 100644
 --- a/src/esp32/esp32_main.cpp
 +++ b/src/esp32/esp32_main.cpp
 @@ -1450,6 +1450,10 @@ int loraChipBegin(void)
@@ -169,16 +412,62 @@ index 9e8080b..2e18cb5 100644
      st = radio.setDio2AsRfSwitch(true);
      if(st != RADIOLIB_ERR_NONE) {
          mlog('E', "radio.config_fail what=dio2 why=config");
-@@ -4602,6 +4607,9 @@ void esp32loop()
+@@ -1490,6 +1495,24 @@ int loraApplyChipExtras(void)
+     }
+     #endif
+ 
++    // RADIO_AGC_PATCH_8A3 (PD4CW LoRa Stick, RX only): SX126x AGC workaround from ST's STM32WL driver, also used by
++    // MeshCore (PR #4187, issue #4172): register 0x08A3 &= 0x01 (chip default 0x20 -> 0x00). It lets the gain step down
++    // so a strong off-channel signal does not deafen the receiver. Needs to be written again after every chip reset
++    // (radio.begin()) and after sleep; this function runs after both. Does not touch the transmitter.
++    #if defined(RADIO_AGC_PATCH_8A3)
++    {
++        Module* agcmod = g_radio_mod;
++        uint8_t agc = 0;
++        agcmod->SPIreadRegisterBurst(0x08A3, 1, &agc);
++        const uint8_t agc_before = agc;
++        agc &= 0x01;
++        agcmod->SPIwriteRegisterBurst(0x08A3, &agc, 1);
++        uint8_t agc_after = 0xFF;
++        agcmod->SPIreadRegisterBurst(0x08A3, 1, &agc_after);
++        mlog('I', "radio.config agc_patch reg=08A3 before=%02X after=%02X", agc_before, agc_after);
++    }
++    #endif
++
+     // set over current protection limit (accepted range is 0 - 140 mA)
+     // NOTE: set value to 0 to disable overcurrent protection
+     st = radio.setCurrentLimit(CURRENT_LIMIT);
+@@ -4602,6 +4625,10 @@ void esp32loop()
      #endif
  
      boardLedTick();   // --board led heartbeat (30 ms / 2 s); yields to RM hold and OneWire, no-op without an LED pin
 +    #if defined(PD4CW_STICK)
 +    { extern void pd4cwBtnLedTick(void); pd4cwBtnLedTick(); }   // button press confirmation (onebutton_functions.cpp)
++    { extern void pd4cwOtaTick(void); pd4cwOtaTick(); }         // one-button OTA from the app (commands/cmd_manage.cpp)
 +    #endif
  
      // D1-10: the shared scheduler runs at function scope, BEFORE the
      // BOARD_T5_EPAPER / if(bRadio) block below. Six of its seven jobs (battery,
+diff --git a/src/esp32/fw_update_net.cpp b/src/esp32/fw_update_net.cpp
+index 1ca06a7..85a9128 100644
+--- a/src/esp32/fw_update_net.cpp
++++ b/src/esp32/fw_update_net.cpp
+@@ -1956,7 +1956,14 @@ void fwNetTask(void *)
+ #else
+     // AU-31 fix C / AU-32: no forced pause, guard or restart here (AU_BLE_PAUSE is classic-only), but every ESP32-S3
+     // pauses the plain NimBLE stack like the classic ESP32 does; a linked phone is dropped first (AU-33, esp32BleDropAndPause()).
+-    if (tlsJob && fwJobPlainBlePause(FWNET_CLASSIC_TARGET, psramFound()))
++    // PD4CW LoRa Stick: keep the phone linked while there is plenty of internal heap (the board has ~170 KB free, the
++    // PSRAM-TLS gate needs 24 KB): the app then shows no "node disconnected" window and the update notes arrive live.
++#if defined(PD4CW_STICK)
++    const bool pdKeepBle = psramFound() && heap_caps_get_free_size(MALLOC_CAP_INTERNAL) > 60000;
++#else
++    const bool pdKeepBle = false;
++#endif
++    if (tlsJob && !pdKeepBle && fwJobPlainBlePause(FWNET_CLASSIC_TARGET, psramFound()))
+     {
+         uint32_t bleF0 = 0, bleB0 = 0;
+         auBleHeapNow(&bleF0, &bleB0);
 diff --git a/src/esp32/lowpower_board.h b/src/esp32/lowpower_board.h
 index 3d17dee..4a89d10 100644
 --- a/src/esp32/lowpower_board.h
@@ -193,6 +482,22 @@ index 3d17dee..4a89d10 100644
  #elif defined(BOARD_E22_S3)
  #define LP_RADIO_RX_IRQ_PIN E22_DIO1
  #define LP_RADIO_HELD_PINS  E22_NSS, E22_NRST, E22_RXEN, E22_TXEN   // RXEN low in receive = a deaf node
+diff --git a/src/fw_update.h b/src/fw_update.h
+index 7730286..c2ec71a 100644
+--- a/src/fw_update.h
++++ b/src/fw_update.h
+@@ -250,7 +250,11 @@ inline const char *fwChannelRepo(FwChannel c)
+         return "DK5EN/MeshCom-Firmware";
+ #endif
+     (void)c;
++#if defined(PD4CW_STICK)
++    return "PD4CW/pd4cw-lora-stick";   // PD4CW LoRa Stick: its builds are published there, not in icssw-org
++#else
+     return "icssw-org/MeshCom-Firmware";
++#endif
+ }
+ 
+ // ---------------------------------------------------------------------------
 diff --git a/src/onebutton_functions.cpp b/src/onebutton_functions.cpp
 index 02a61e4..d4cc21d 100644
 --- a/src/onebutton_functions.cpp
@@ -292,6 +597,680 @@ index 02a61e4..d4cc21d 100644
    if(bDisplayCont)
      mlog('D', "ui.button gpio=%i action=long_stop", iButtonPin);
  
+diff --git a/src/safeboot/ElegantOTA.cpp b/src/safeboot/ElegantOTA.cpp
+index ff5987c..a7ec512 100644
+--- a/src/safeboot/ElegantOTA.cpp
++++ b/src/safeboot/ElegantOTA.cpp
+@@ -91,7 +91,11 @@ void ElegantOTAClass::begin(ELEGANTOTA_WEBSERVER *server, const char * username,
+   #endif
+ 
+   #if ELEGANTOTA_USE_ASYNC_WEBSERVER == 1
++#if defined(PD4CW_STICK)
++    _server->on("/manual", HTTP_GET, [&](AsyncWebServerRequest *request){   // PD4CW: "/" and "/update" serve the stick page
++#else
+     _server->on("/update", HTTP_GET, [&](AsyncWebServerRequest *request){
++#endif
+       if(_authenticate && !request->authenticate(_username.c_str(), _password.c_str())){
+         return request->requestAuthentication();
+       }
+diff --git a/src/safeboot/main.cpp b/src/safeboot/main.cpp
+index 72fa9b0..9929079 100644
+--- a/src/safeboot/main.cpp
++++ b/src/safeboot/main.cpp
+@@ -605,7 +605,9 @@ void onOTAStart() {
+    const esp_partition_t *part;
+    bool write(uint32_t pos, const uint8_t *src, size_t n) {
+      if (esp_partition_write(part, pos, src, n) != ESP_OK) return false;
+-     g_ota.onApplyProgress(millis(), pos + (uint32_t)n); // no web server yet: no lock needed
++     portENTER_CRITICAL(&g_ota_mux); // PD4CW: the web server may already run (apply from loop)
++     g_ota.onApplyProgress(millis(), pos + (uint32_t)n);
++     portEXIT_CRITICAL(&g_ota_mux);
+      delay(1); // let the idle task run between writes
+      return true;
+    }
+@@ -635,6 +637,48 @@ void onOTAStart() {
+    }
+  }
+ 
++ #if defined(PD4CW_STICK)
++ // ---------------------------------------------------------------------
++ // PD4CW LoRa Stick update page. The app's OTA button makes the firmware check the stick's GitHub
++ // releases and stage the update first; it leaves NVS "pd4cw": res = ready / latest / fail / nowifi,
++ // ask = 1 while a staged update waits for the user. Then:
++ //   install      the app's OTA button found an update (staged): Safeboot starts Wi-Fi and the page first, then
++ //                installs at once from loop(), so a visitor sees "Installing" with the real progress
++ //   ask = 1      no automatic apply at boot; the page offers Install / Cancel
++ //   Install      res = "installing", ask = 0, restart: the normal offline apply runs at boot
++ //   Cancel/Back  keys dropped, the staged update stays for next time, reboot to the app (also on the fallback:
++ //                60 s when nobody opened the page, 180 s after the last page request)
++ // The original upload page stays at /manual.
++ // ---------------------------------------------------------------------
++ #include "pd4cw_page.h"
++ static char g_pd_res[12] = "";       // result for the page; "" = entered Safeboot some other way
++ static bool g_pd_ask = false;        // a staged update waits for Install / Cancel
++ static bool g_pd_auto = false;       // res "install": apply from loop() once Wi-Fi is up (or after 8 s)
++ static volatile uint32_t g_pd_restart_ms = 0;   // Install: restart (and apply) at this time
++ // Back to the app after 60 s when nobody opens the page, 180 s after the last page request otherwise.
++ #define PD_FALLBACK_NOVISIT_MS 60000u
++ #define PD_FALLBACK_VISIT_MS 180000u
++ static void pdVisit() {
++   if (g_pd_res[0] == '\0') return;   // Safeboot entered some other way: standard 180 s from boot
++   portENTER_CRITICAL(&g_ota_mux);
++   g_ota.setFallback(millis(), PD_FALLBACK_VISIT_MS);
++   portEXIT_CRITICAL(&g_ota_mux);
++ }
++
++ static void pdKeysClear() {
++   Preferences p;
++   if (p.begin("pd4cw", false)) { p.remove("res"); p.remove("ask"); p.end(); }
++ }
++ static void pdDropAll() {             // leaving without installing (Cancel, Back, fallback)
++   // A waiting update stays staged: the next OTA button press offers it at once, no new download. This
++   // Safeboot installs it only after Install (every other way into Safeboot is an explicit install).
++   // After a failed install the record goes, "last" too, so the same release may be fetched again.
++   if (strcmp(g_pd_res, "fail") == 0) fwStageDrop(true);
++   pdKeysClear();
++   g_pd_ask = false;
++ }
++ #endif
++
+  // nullptr = success. *keep tells the caller whether the record survives the
+  // failure; *erased whether ota_0 was already touched (the app is then invalid).
+  static const char *fwApplyRun(const esp_partition_t *ota0, const FwApplyPlan &plan, const FwStageRecord &rec, bool *keep, bool *erased, uint32_t *written) {
+@@ -665,7 +709,9 @@ void onOTAStart() {
+    if (crc != rec.crc32) { *keep = false; err = "crc"; goto done; }
+ 
+    // (b) erase [0, roundup4K(ilen)) in 64 KB steps; from here the old image is gone
++   portENTER_CRITICAL(&g_ota_mux);
+    g_ota.onApplyProgress(millis(), 0);
++   portEXIT_CRITICAL(&g_ota_mux);
+    *erased = true; // even a failed first erase may have damaged the head
+    for (uint32_t o = 0; o < plan.eraseLen;) {
+      uint32_t c = plan.eraseLen - o;
+@@ -743,14 +789,18 @@ void onOTAStart() {
+ 
+    unsigned long t0 = millis();
+    Serial.printf("[SAFEBOOT];apply;start;tag;%s;zlen;%lu;ilen;%lu;try;%u\n", rec.tag, (unsigned long)plan.zlen, (unsigned long)plan.ilen, (unsigned)(tries + 1));
++   portENTER_CRITICAL(&g_ota_mux);
+    g_ota.onApplyBegin(t0, plan.ilen);
++   portEXIT_CRITICAL(&g_ota_mux);
+ 
+    bool keep = false, erased = false;
+    uint32_t written = 0;
+    const char *err = fwApplyRun(ota0, plan, rec, &keep, &erased, &written);
+    if (err) {
+      Serial.printf("[SAFEBOOT];apply;fail;%s\n", err);
++     portENTER_CRITICAL(&g_ota_mux);
+      g_ota.onApplyEnd(millis(), false);
++     portEXIT_CRITICAL(&g_ota_mux);
+      g_apply_failed = true;
+      if (!keep) {
+        fwStageDrop(true); // deterministic: the app may fetch this tag once more
+@@ -769,13 +819,21 @@ void onOTAStart() {
+    // (e) boot pointer -> ota_0 (re-validates the image), record gone, restart
+    if (esp_ota_set_boot_partition(ota0) != ESP_OK) {
+      Serial.println("[SAFEBOOT];apply;fail;boot");
++     portENTER_CRITICAL(&g_ota_mux);
+      g_ota.onApplyEnd(millis(), false);
++     portEXIT_CRITICAL(&g_ota_mux);
+      g_apply_failed = true;
+      fwStageDrop(true);
+      return;
+    }
+    fwStageDrop(false); // success: "last" stays
++ #if defined(PD4CW_STICK)
++   pdKeysClear();
++   { Preferences p; if (p.begin("pd4cw", false)) { p.putString("done", rec.tag); p.end(); } } // the app shows "Updated" for 3 min
++ #endif
++   portENTER_CRITICAL(&g_ota_mux);
+    g_ota.onApplyEnd(millis(), true);
++   portEXIT_CRITICAL(&g_ota_mux);
+    Serial.printf("[SAFEBOOT];apply;ok;bytes;%lu;ms;%lu\n", (unsigned long)written, (unsigned long)(millis() - t0));
+    Serial.flush();
+    delay(200);
+@@ -845,7 +903,24 @@ static void serialCommands() {
+    // AU-07: apply a staged update (offline, before any network). Returns
+    // only if there is nothing staged or the apply failed; on success it
+    // restarts into the new app.
++ #if defined(PD4CW_STICK)
++   {
++     Preferences p;
++     if (p.begin("pd4cw", true)) {
++       p.getString("res", g_pd_res, sizeof(g_pd_res));
++       g_pd_ask = p.getUChar("ask", 0) == 1;
++       p.end();
++     }
++     Serial.printf("[SAFEBOOT];pd4cw;res;%s;ask;%d\n", g_pd_res, g_pd_ask ? 1 : 0);
++   }
++   g_pd_auto = strcmp(g_pd_res, "install") == 0;
++   if (g_pd_res[0] == '\0' || strcmp(g_pd_res, "installing") == 0) {
++     applyStagedUpdate(); // returns only on failure or with nothing staged
++     if (g_pd_res[0] != '\0') { strcpy(g_pd_res, "fail"); pdKeysClear(); }
++   }
++ #else
+    applyStagedUpdate();
++ #endif
+ 
+    // Connect to saved ssid or as fallback spawn an AP. Non-blocking for the
+    // STA-join case: returns as soon as esp_wifi_connect() has been kicked
+@@ -863,7 +938,73 @@ static void serialCommands() {
+    ElegantOTA.onAbort(onOTAAbort);
+ 
+    // Start web server
++ #if defined(PD4CW_STICK)
++   webServer.on("/update", HTTP_GET, [](AsyncWebServerRequest *request) {
++     pdVisit();
++     AsyncWebServerResponse *response = request->beginResponse(200, "text/html", pd4cw_html, pd4cw_html_len);
++     response->addHeader("Content-Encoding", "gzip");
++     response->addHeader("Cache-Control", "no-store");
++     request->send(response);
++   });
++   webServer.on("/pd4cw/info", HTTP_GET, [](AsyncWebServerRequest *request) {
++     pdVisit();
++     char call_esc[80], newtag[24] = "";
++     jsonEscape(call_esc, sizeof(call_esc), hostname.c_str());
++     if (g_pd_ask || g_pd_auto) {
++       Preferences p;
++       uint8_t buf[FW_STAGE_ENC_LEN];
++       FwStageRecord rec;
++       if (p.begin(FWSTAGE_NS, true)) {
++         size_t n = p.getBytes(FWSTAGE_KEY_REC, buf, sizeof(buf));
++         p.end();
++         if (n == FW_STAGE_ENC_LEN && fwRecordDecode(buf, n, rec)) snprintf(newtag, sizeof(newtag), "%.23s", rec.tag);
++       }
++     }
++     bool app_valid;
++     portENTER_CRITICAL(&g_ota_mux);
++     app_valid = g_ota.state().app_valid;
++     portEXIT_CRITICAL(&g_ota_mux);
++     const char *res = g_pd_res;
++     uint32_t rx, tot;
++     portENTER_CRITICAL(&g_ota_mux);
++     rx = g_ota.state().received;
++     tot = g_ota.state().total;
++     portEXIT_CRITICAL(&g_ota_mux);
++     if (g_pd_restart_ms || g_pd_auto) res = "installing";
++     else if (strcmp(res, "ready") == 0 && (!g_pd_ask || newtag[0] == '\0')) res = "fail";
++     snprintf(g_json_buf, sizeof(g_json_buf),
++       "{\"call\":\"%s\",\"env\":\"%s\",\"now\":\"%s\",\"new\":\"%s\",\"res\":\"%s\",\"app_valid\":%s,\"rx\":%lu,\"tot\":%lu}",
++       call_esc, g_app_id.reason == SB_ID_OK ? g_app_id.env : "", g_app_id.reason == SB_ID_OK ? g_app_id.tag : "",
++       newtag, res, app_valid ? "true" : "false", (unsigned long)rx, (unsigned long)tot);
++     AsyncWebServerResponse *response = request->beginResponse(200, "application/json", g_json_buf);
++     response->addHeader("Cache-Control", "no-store");
++     request->send(response);
++   });
++   webServer.on("/pd4cw/install", HTTP_GET, [](AsyncWebServerRequest *request) {
++     if (!g_pd_ask || g_pd_restart_ms) { request->send(409, "text/plain", "nothing"); return; }
++     Preferences p;
++     if (!p.begin("pd4cw", false)) { request->send(500, "text/plain", "nvs"); return; }
++     p.putString("res", "installing");
++     p.putUChar("ask", 0);
++     p.end();
++     Serial.println("[SAFEBOOT];pd4cw;install");
++     g_pd_restart_ms = millis() + 800; // let the answer reach the phone first
++     request->send(200, "text/plain", "OK");
++   });
++   webServer.on("/pd4cw/leave", HTTP_GET, [](AsyncWebServerRequest *request) {
++     bool app_valid, accepted = false;
++     portENTER_CRITICAL(&g_ota_mux);
++     app_valid = g_ota.state().app_valid;
++     if (app_valid && !g_pd_restart_ms && !g_pd_auto) accepted = g_ota.onCancelRequest(millis());
++     portEXIT_CRITICAL(&g_ota_mux);
++     if (!accepted) { request->send(409, "text/plain", app_valid ? "busy" : "app_invalid"); return; }
++     Serial.println("[SAFEBOOT];pd4cw;leave");
++     request->send(200, "text/plain", "OK"); // the keys are dropped by the RebootToApp action in loop()
++   });
++   webServer.rewrite("/", "/update");
++ #else
+    webServer.rewrite("/", "/update");
++ #endif
+    webServer.onNotFound([](AsyncWebServerRequest* request) {
+      String sta_ip;
+      request->redirect(safeboot::portal::notFoundTarget(portalRequest(request, sta_ip)));
+@@ -1009,6 +1150,9 @@ static void serialCommands() {
+ 
+    // GET /ota/state -- contract: docs/safeboot-ota-contract.md
+    webServer.on("/ota/state", HTTP_GET, [](AsyncWebServerRequest *request) {
++ #if defined(PD4CW_STICK)
++     pdVisit(); // the manual upload page polls this
++ #endif
+      safeboot::OtaSession::Status st;
+      portENTER_CRITICAL(&g_ota_mux);
+      st = g_ota.state();
+@@ -1055,6 +1199,10 @@ static void serialCommands() {
+ 
+    portENTER_CRITICAL(&g_ota_mux);
+    g_ota.begin(millis());
++ #if defined(PD4CW_STICK)
++   // no home network (AP): joining the stick's own network takes longer, keep the standard 180 s
++   if (g_pd_res[0] != '\0' && strcmp(g_pd_res, "nowifi") != 0) g_ota.setFallback(millis(), PD_FALLBACK_NOVISIT_MS);
++ #endif
+    if (g_apply_failed) { // begin() reset the state: put the apply verdict back
+      g_ota.onApplyBegin(millis(), 0);
+      g_ota.onApplyEnd(millis(), false);
+@@ -1206,6 +1354,26 @@ static void serialCommands() {
+ 
+    ElegantOTA.loop();
+ 
++ #if defined(PD4CW_STICK)
++   if (g_pd_auto && (g_safeboot_wifi.got_ip || now > 8000)) {
++     delay(1500); // a page opened right now still gets its first answer
++     Serial.println("[SAFEBOOT];pd4cw;auto;apply");
++     applyStagedUpdate(); // restarts into the new app on success (or for a bounded retry)
++     g_pd_auto = false;   // returned: it failed, ota_0 untouched or the record dropped
++     strcpy(g_pd_res, "fail");
++     pdKeysClear();
++     refreshAppValid();
++     portENTER_CRITICAL(&g_ota_mux);
++     g_ota.setFallback(millis(), PD_FALLBACK_VISIT_MS);
++     portEXIT_CRITICAL(&g_ota_mux);
++   }
++   if (g_pd_restart_ms && (int32_t)(now - g_pd_restart_ms) >= 0) {
++     Serial.println("[SAFEBOOT];pd4cw;restart;apply");
++     Serial.flush();
++     ESP.restart(); // the boot pointer still names Safeboot: the offline apply runs next boot
++   }
++ #endif
++
+    portENTER_CRITICAL(&g_ota_mux);
+    g_ota.tick(now);
+    portEXIT_CRITICAL(&g_ota_mux);
+@@ -1258,6 +1426,10 @@ static void serialCommands() {
+          Serial.printf("[SAFEBOOT];fallback;reason;%s\n", safeboot::OtaSession::reasonName(action.reason));
+          // Legacy line kept verbatim (contract: "so old tools still match").
+          Serial.println("OTA Start Timeout. Rebooting to app partition.");
++ #if defined(PD4CW_STICK)
++         if (g_pd_restart_ms) break;   // Install was pressed: the restart above applies it
++         pdDropAll();                  // Cancel, Back or the 180 s fallback: nothing waits any more
++ #endif
+          // Unlike the success path, this reboot has no matching
+          // SwitchPartition action (ota_state.h only ever queues that one
+          // from onVerified(ok=true)) -- but the boot pointer was set to the
+diff --git a/src/safeboot/mk_pd4cw.py b/src/safeboot/mk_pd4cw.py
+new file mode 100644
+index 0000000..8400a90
+--- /dev/null
++++ b/src/safeboot/mk_pd4cw.py
+@@ -0,0 +1,13 @@
++# Regenerates pd4cw_page.h (gzip of pd4cw.html, const array pd4cw_html) -- PD4CW LoRa Stick update page.
++import gzip, io, re, os
++d = os.path.dirname(os.path.abspath(__file__))
++src = open(os.path.join(d, 'pd4cw.html'), encoding='utf-8').read()
++src = re.sub(r'^[ \t]+', '', src, flags=re.M).encode('utf-8')
++buf = io.BytesIO()
++with gzip.GzipFile(fileobj=buf, mode='wb', compresslevel=9, mtime=0, filename='') as g:
++    g.write(src)
++b = buf.getvalue()
++rows = [', '.join('0x%02x' % x for x in b[i:i+12]) for i in range(0, len(b), 12)]
++out = '// generated by mk_pd4cw.py from pd4cw.html -- do not edit\nconst unsigned char pd4cw_html[] = {\n  ' + ',\n  '.join(rows) + '\n};\nconst unsigned int pd4cw_html_len = %d;\n' % len(b)
++open(os.path.join(d, 'pd4cw_page.h'), 'w', newline='\n').write(out)
++print(len(src), '->', len(b))
+diff --git a/src/safeboot/ota_state.h b/src/safeboot/ota_state.h
+index c6fee70..971ae99 100644
+--- a/src/safeboot/ota_state.h
++++ b/src/safeboot/ota_state.h
+@@ -295,6 +295,15 @@ public:
+         refreshStatus();
+     }
+ 
++    // PD4CW LoRa Stick: the fallback window length and a restart of the window from now
++    // (page visits keep the stick in Safeboot; nobody on the page -> back to the app sooner).
++    void setFallback(uint32_t now, uint32_t fallback_ms) {
++        now_ = now;
++        fallback_ms_ = fallback_ms;
++        fallback_armed_ms_ = now;
++        refreshStatus();
++    }
++
+     // Called periodically (main loop). May queue ABORT(stalled) when
+     // Receiving and no data has arrived for more than stall_ms, or
+     // REBOOT_TO_APP(timeout) when Idle/Aborted and the fallback window has
+diff --git a/src/safeboot/pd4cw.html b/src/safeboot/pd4cw.html
+new file mode 100644
+index 0000000..b7e03fb
+--- /dev/null
++++ b/src/safeboot/pd4cw.html
+@@ -0,0 +1,115 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1">
++<link rel="icon" href="data:,">
++<title>Update</title>
++<style>
++:root{--bg:#14171c;--card:#1c2128;--line:#2c333d;--txt:#e8ebef;--mut:#8e98a4;--ok:#1f6f43;--okl:#2e9a5f;--acc:#d9822b;--bad:#c0463b}
++*{box-sizing:border-box}
++body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
++main{width:100%;max-width:420px;padding:28px 18px 24px;flex:1}
++.top{text-align:center;margin-bottom:22px}
++.brand{color:var(--mut);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
++.call{font-size:30px;font-weight:700;margin:4px 0 2px}
++.hw{color:var(--mut);font-size:14px;min-height:20px}
++.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 20px;text-align:center}
++.state{display:none}
++.state.on{display:block}
++.big{font-size:22px;font-weight:650;margin:0 0 6px}
++.ver{color:var(--mut);font-size:15px;margin:0 0 22px}
++.ver b{color:var(--txt);font-weight:600}
++button{font:inherit;border:0;border-radius:10px;cursor:pointer;width:100%;padding:14px}
++.pri{background:var(--ok);color:#fff;font-weight:600;font-size:17px}
++.pri:active{background:var(--okl)}
++.sec{background:transparent;color:var(--mut);margin-top:10px}
++.icon{width:54px;height:54px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:28px}
++.i-ok{background:rgba(46,154,95,.15);color:var(--okl)}
++.i-bad{background:rgba(192,70,59,.15);color:var(--bad)}
++.i-new{background:rgba(217,130,43,.15);color:var(--acc)}
++.bar{height:10px;background:#11151a;border-radius:6px;overflow:hidden;margin:18px 0 8px}
++.bar span{display:block;height:100%;width:0;background:var(--okl);transition:width .5s}
++.pct{color:var(--mut);font-size:14px}
++.note{color:var(--mut);font-size:14px;margin-top:14px}
++.man{display:block;margin-top:18px;text-align:center;color:var(--mut);font-size:14px}
++footer{color:var(--mut);font-size:12px;padding:0 0 18px;text-align:center}
++footer a{color:var(--mut)}
++</style>
++</head>
++<body>
++<main>
++<div class="top">
++<div class="brand">PD4CW LoRa Stick</div>
++<div class="call" id="call">&nbsp;</div>
++<div class="hw" id="hw"></div>
++</div>
++<div class="card">
++<div class="state on" id="s-wait"><p class="ver">…</p></div>
++<div class="state" id="s-ready">
++<div class="icon i-new">↑</div>
++<p class="big">Update available</p>
++<p class="ver"><b id="newv"></b><span id="nowv1"></span></p>
++<button class="pri" onclick="install()">Install</button>
++<button class="sec" onclick="leave()">Cancel</button>
++</div>
++<div class="state" id="s-busy">
++<p class="big">Installing…</p>
++<div class="bar"><span id="bar"></span></div>
++<div class="pct" id="pct">0 %</div>
++<p class="note">Keep the stick powered.</p>
++</div>
++<div class="state" id="s-done">
++<div class="icon i-ok">✓</div>
++<p class="big">Done</p>
++<p class="ver">The stick restarts with the new version.<br>Reconnect in the app.</p>
++</div>
++<div class="state" id="s-latest">
++<div class="icon i-ok">✓</div>
++<p class="big">Up to date</p>
++<p class="ver"><b id="nowv2"></b></p>
++<button class="pri" onclick="leave()">Back</button>
++</div>
++<div class="state" id="s-nowifi">
++<div class="icon i-bad">!</div>
++<p class="big">No internet</p>
++<p class="ver">Set up Wi-Fi for the stick in the app, then try again.</p>
++<button class="pri" onclick="leave()">Back</button>
++</div>
++<div class="state" id="s-fail">
++<div class="icon i-bad">!</div>
++<p class="big">Update failed</p>
++<p class="ver" id="failt">Nothing was changed.</p>
++<button class="pri" id="failb" onclick="leave()">Back</button>
++</div>
++<div class="state" id="s-back">
++<div class="icon i-ok">✓</div>
++<p class="big">Back to normal</p>
++<p class="ver">The stick restarts.<br>Reconnect in the app.</p>
++</div>
++</div>
++<a class="man" id="man" href="/manual">Manual upload</a>
++</main>
++<footer><a href="https://github.com/PD4CW/pd4cw-lora-stick">github.com/PD4CW/pd4cw-lora-stick</a></footer>
++<script>
++var $=function(i){return document.getElementById(i)},I=null,tm=null;
++function show(i){document.querySelectorAll('.state').forEach(function(e){e.classList.toggle('on',e.id===i)});$('man').style.display=(i=='s-busy'||i=='s-done'||i=='s-back')?'none':''}
++function hw(e){var c=e.indexOf('nRF')>=0?'XIAO nRF52840':(e.indexOf('C3')>=0?'XIAO ESP32-C3':'XIAO ESP32-S3'),m=e.match(/E22P?-?\d+M\d+S/);return c+(m?' · '+m[0].replace(/^(E22P?)-?/,'$1-'):'')}
++function load(){fetch('/pd4cw/info',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){I=j;$('call').textContent=j.call||'';$('hw').textContent=hw(j.env||'');document.title=(j.call||'')+' · Update';
++$('newv').textContent=j.new;$('nowv1').textContent=j.now?' · now '+j.now:'';$('nowv2').textContent=j.now;
++if(j.res=='installing')follow();else if(j.res=='ready')show('s-ready');else if(j.res=='latest')show('s-latest');else if(j.res=='nowifi')show('s-nowifi');else if(j.res=='fail')failed();else location.replace('/manual')}).catch(function(){setTimeout(load,2000)})}
++function failed(){if(I&&!I.app_valid){$('failt').textContent='Upload the firmware file below.';$('failb').style.display='none'}show('s-fail')}
++function leave(){fetch('/pd4cw/leave',{cache:'no-store'}).then(function(r){if(r.ok)show('s-back');else{I.app_valid=false;failed()}}).catch(function(){show('s-back')})}
++function bar(p){$('bar').style.width=p+'%';$('pct').textContent=p+' %'}
++function done(){clearInterval(tm);tm=null;bar(100);show('s-done')}
++function follow(){if(tm)return;show('s-busy');var t0=Date.now(),seen=false,real=0;
++tm=setInterval(function(){var s=(Date.now()-t0)/1000;if(!real)bar(Math.min(95,Math.round(s*4.5)));if(s>150)done()},500);
++(function poll(){if(!tm)return;fetch('/pd4cw/info',{cache:'no-store'}).then(function(r){if(!r.ok)throw 1;return r.json().catch(function(){throw 1})}).then(function(j){I=j;
++if(j.res=='fail'&&(seen||j.tot)){clearInterval(tm);tm=null;failed();return}
++if(j.tot>0){real=1;bar(Math.min(99,Math.round(j.rx*100/j.tot)))}setTimeout(poll,1000)}).catch(function(e){if(e===1&&seen)done();else{seen=true;setTimeout(poll,1500)}})})()}
++function install(){fetch('/pd4cw/install',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;follow()}).catch(function(){failed()})}
++load();
++setInterval(function(){var b=document.querySelector('.state.on');if(document.visibilityState=='visible'&&!tm&&b&&/ready|latest|nowifi|fail/.test(b.id))fetch('/pd4cw/info',{cache:'no-store'}).catch(function(){})},30000);
++</script>
++</body>
++</html>
+diff --git a/src/safeboot/pd4cw_page.h b/src/safeboot/pd4cw_page.h
+new file mode 100644
+index 0000000..9c501eb
+--- /dev/null
++++ b/src/safeboot/pd4cw_page.h
+@@ -0,0 +1,219 @@
++// generated by mk_pd4cw.py from pd4cw.html -- do not edit
++const unsigned char pd4cw_html[] = {
++  0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xb5, 0x59,
++  0x4b, 0x6f, 0xdb, 0xca, 0x15, 0xde, 0xeb, 0x57, 0x30, 0x72, 0x62, 0x92,
++  0x09, 0x49, 0x91, 0xb2, 0xe4, 0xd8, 0xa4, 0x24, 0xe3, 0xde, 0x24, 0x17,
++  0x30, 0x7a, 0xd3, 0x04, 0x71, 0x82, 0xdb, 0xa2, 0x2f, 0x0c, 0xc9, 0xa1,
++  0x34, 0x36, 0x5f, 0x25, 0x47, 0x92, 0x5d, 0x59, 0x40, 0x57, 0xdd, 0x17,
++  0xdd, 0x76, 0xdd, 0xbf, 0xd0, 0x7d, 0x7f, 0x4a, 0x7f, 0x49, 0xcf, 0x99,
++  0x21, 0x69, 0x4a, 0xd4, 0x8d, 0xdd, 0x14, 0x5d, 0xc4, 0xe4, 0x0c, 0xcf,
++  0xf3, 0x3b, 0x8f, 0x39, 0xa3, 0x4c, 0x9e, 0xbd, 0xfd, 0xf0, 0xe6, 0xf3,
++  0xaf, 0x3f, 0xbe, 0x53, 0x16, 0x3c, 0x89, 0x67, 0xbd, 0x09, 0x3e, 0x94,
++  0x98, 0xa4, 0xf3, 0x69, 0x9f, 0xa6, 0x7d, 0xdc, 0xa0, 0x24, 0x84, 0x47,
++  0x42, 0x39, 0x51, 0x82, 0x05, 0x29, 0x4a, 0xca, 0xa7, 0xfd, 0x25, 0x8f,
++  0xcc, 0xb3, 0x7e, 0xbd, 0x9d, 0x92, 0x84, 0x4e, 0xfb, 0x2b, 0x46, 0xd7,
++  0x79, 0x56, 0xf0, 0xbe, 0x12, 0x64, 0x29, 0xa7, 0x29, 0x90, 0xad, 0x59,
++  0xc8, 0x17, 0xd3, 0x90, 0xae, 0x58, 0x40, 0x4d, 0xb1, 0x30, 0x58, 0xca,
++  0x38, 0x23, 0xb1, 0x59, 0x06, 0x24, 0xa6, 0x53, 0x07, 0x65, 0xc4, 0x2c,
++  0xbd, 0x51, 0x0a, 0x1a, 0x4f, 0xfb, 0x0c, 0x38, 0xfb, 0xca, 0xa2, 0xa0,
++  0xd1, 0xb4, 0x1f, 0x12, 0x4e, 0x5c, 0x03, 0xbf, 0x73, 0xc6, 0x63, 0x3a,
++  0xfb, 0x92, 0xc3, 0x0e, 0x9d, 0x0c, 0xe4, 0xaa, 0x37, 0x29, 0xf9, 0x1d,
++  0x3e, 0xdd, 0x22, 0xcb, 0xf8, 0xc6, 0x34, 0xfd, 0xb9, 0x7b, 0xe4, 0x8c,
++  0x9c, 0xd7, 0x4e, 0xe0, 0x99, 0x66, 0x40, 0x8a, 0x10, 0x96, 0xc1, 0xd0,
++  0x19, 0x9e, 0xc1, 0x12, 0x14, 0x50, 0xf7, 0x68, 0x18, 0x9c, 0x9c, 0x9c,
++  0x84, 0xb0, 0xe4, 0xb7, 0xdc, 0x3d, 0xa2, 0x67, 0xd4, 0xa7, 0x11, 0xac,
++  0x92, 0x25, 0xac, 0xce, 0xe8, 0xf9, 0x19, 0x19, 0xc1, 0x2a, 0xbb, 0x01,
++  0xbe, 0xe8, 0x34, 0x1a, 0x9d, 0x88, 0x45, 0x0c, 0x6c, 0xf4, 0x9c, 0x8c,
++  0x91, 0x90, 0x04, 0x81, 0x7b, 0x14, 0x9e, 0x9f, 0x0d, 0x87, 0x3e, 0xac,
++  0x7c, 0x02, 0x1a, 0x02, 0x7b, 0x74, 0x7a, 0xe2, 0x6f, 0x7b, 0x2f, 0x37,
++  0x7e, 0x76, 0x6b, 0x96, 0xec, 0x4f, 0x2c, 0x9d, 0xbb, 0x7e, 0x56, 0x84,
++  0xb4, 0x30, 0x61, 0x67, 0xdb, 0xf3, 0xb3, 0xf0, 0x6e, 0x93, 0x90, 0x62,
++  0xce, 0x52, 0xd7, 0xf6, 0x7c, 0x12, 0xdc, 0xcc, 0x8b, 0x6c, 0x99, 0x86,
++  0xee, 0x8a, 0x14, 0x1a, 0x1a, 0xad, 0x7b, 0x41, 0x16, 0x67, 0x45, 0xb5,
++  0x06, 0xcb, 0x74, 0x2f, 0x02, 0xf4, 0x5c, 0xe7, 0x34, 0xbf, 0x1d, 0x38,
++  0xd6, 0x48, 0x29, 0xef, 0x4a, 0x4e, 0x13, 0x73, 0xc9, 0x0c, 0x93, 0xe4,
++  0x79, 0x4c, 0x4d, 0xb9, 0x61, 0xf4, 0xaf, 0xe8, 0x3c, 0xa3, 0xca, 0x97,
++  0xcb, 0xbe, 0x51, 0x92, 0xb4, 0x34, 0x4b, 0x5a, 0xb0, 0xc8, 0x4b, 0x58,
++  0x6a, 0x2e, 0x28, 0x9b, 0x2f, 0x40, 0x82, 0x6d, 0xaf, 0x16, 0x5e, 0xc8,
++  0xca, 0x3c, 0x26, 0x77, 0x6e, 0x14, 0xd3, 0x5b, 0x0f, 0xff, 0x98, 0x21,
++  0x2b, 0x68, 0xc0, 0x59, 0x96, 0xba, 0xa0, 0x79, 0x99, 0xa4, 0x1e, 0x89,
++  0xd9, 0x3c, 0x35, 0x19, 0x08, 0x2d, 0xdd, 0x00, 0xc2, 0x46, 0x8b, 0x6d,
++  0x2f, 0x21, 0x2c, 0xdd, 0x88, 0x80, 0xa1, 0x9c, 0x17, 0x5e, 0x42, 0x6e,
++  0x65, 0xfc, 0xdc, 0xd1, 0xd0, 0xce, 0x6f, 0xbd, 0x9c, 0x84, 0x21, 0xfa,
++  0x3a, 0x3c, 0xcb, 0x6f, 0x15, 0x07, 0xff, 0x0c, 0x47, 0xb9, 0x54, 0xe0,
++  0x3a, 0xdb, 0x9e, 0xc5, 0xb3, 0x7c, 0xc3, 0xe9, 0x2d, 0x37, 0x85, 0xf0,
++  0x4a, 0xac, 0x27, 0x81, 0x00, 0x64, 0x38, 0xcf, 0x12, 0x77, 0x38, 0xcc,
++  0x01, 0x21, 0xcb, 0x2f, 0x48, 0x1a, 0x6e, 0xda, 0x28, 0x40, 0x44, 0x24,
++  0x0a, 0x88, 0x28, 0x75, 0x9d, 0x13, 0x90, 0x1c, 0x53, 0x0e, 0x12, 0xcc,
++  0x32, 0x27, 0x01, 0xea, 0xb5, 0xec, 0x53, 0x9a, 0x78, 0x42, 0x03, 0x07,
++  0xfe, 0x32, 0xca, 0x8a, 0xc4, 0x5d, 0xe6, 0x39, 0x2d, 0x02, 0x52, 0x52,
++  0x90, 0x0a, 0xd9, 0x15, 0x6f, 0x1e, 0x64, 0x9c, 0xa0, 0xd1, 0x62, 0xb9,
++  0x96, 0xe8, 0xbc, 0xb6, 0xed, 0xca, 0x1c, 0x17, 0x0c, 0x57, 0x6c, 0x45,
++  0x1a, 0xb3, 0x58, 0x7f, 0xd5, 0x12, 0xf4, 0xb1, 0x05, 0x31, 0x42, 0x21,
++  0x74, 0x15, 0xe1, 0xa6, 0x13, 0x5b, 0xdc, 0xd5, 0x3d, 0x99, 0x0c, 0xae,
++  0x03, 0x3a, 0xca, 0x2c, 0x66, 0xa1, 0x22, 0x3f, 0x62, 0x46, 0xd6, 0x1f,
++  0xcd, 0x82, 0x84, 0x6c, 0x59, 0x4a, 0xe9, 0x0d, 0xb0, 0x68, 0x95, 0x80,
++  0xba, 0x03, 0x23, 0x68, 0x2c, 0x39, 0x94, 0xc2, 0xa6, 0x8e, 0x6d, 0x9a,
++  0xa5, 0xb4, 0xde, 0xb4, 0xb2, 0xb4, 0xd9, 0xf7, 0xe3, 0x2c, 0xb8, 0x41,
++  0x84, 0xd9, 0xbc, 0x05, 0x05, 0xc2, 0xbe, 0x03, 0xc5, 0xe9, 0xb8, 0x81,
++  0xc2, 0x06, 0x20, 0x4e, 0x85, 0x4f, 0x2b, 0x5a, 0x7c, 0x15, 0x89, 0x31,
++  0x22, 0xf1, 0xc0, 0x54, 0xc5, 0x12, 0xb8, 0x14, 0x7f, 0x73, 0x30, 0xa3,
++  0x1b, 0x6d, 0xb6, 0x0d, 0x65, 0xb1, 0x84, 0x0c, 0x48, 0x85, 0x51, 0x2e,
++  0x4b, 0x17, 0x90, 0xba, 0xbc, 0x46, 0xca, 0xde, 0x47, 0x05, 0x31, 0x08,
++  0x96, 0x45, 0x09, 0x22, 0xf3, 0x8c, 0x89, 0x3c, 0x6a, 0x25, 0x66, 0x8d,
++  0x17, 0x82, 0x07, 0x06, 0xe4, 0x05, 0xeb, 0x46, 0x22, 0xbb, 0xa9, 0xab,
++  0xec, 0x28, 0x8a, 0xa2, 0x7d, 0x6b, 0xda, 0x5e, 0xbd, 0xae, 0x85, 0xb8,
++  0x04, 0x4a, 0x64, 0x45, 0x0f, 0xc9, 0x8a, 0x75, 0xc4, 0x9a, 0x06, 0xed,
++  0x6f, 0x22, 0x07, 0x73, 0x52, 0x40, 0x7c, 0xbc, 0x0e, 0x6a, 0x55, 0xd6,
++  0x43, 0x49, 0x08, 0x67, 0x80, 0x1b, 0xdb, 0x5c, 0x55, 0x5d, 0x63, 0x0c,
++  0x7a, 0x95, 0x4e, 0xe2, 0x7d, 0xd7, 0xfb, 0xb1, 0xa8, 0xbd, 0x0a, 0x66,
++  0xb2, 0xe4, 0x99, 0x22, 0xb2, 0x64, 0xa7, 0xaa, 0xbb, 0xf5, 0xeb, 0x5d,
++  0x2f, 0x4b, 0xce, 0xa2, 0x3b, 0xb3, 0x6a, 0xc4, 0xf5, 0x76, 0x2b, 0x09,
++  0xce, 0xa4, 0x21, 0xe0, 0x4f, 0xdb, 0x8f, 0x62, 0xee, 0x13, 0x6d, 0x74,
++  0x6a, 0x38, 0xe3, 0x91, 0x71, 0x3e, 0x36, 0x2c, 0x67, 0xbc, 0xdb, 0x9f,
++  0x2a, 0xef, 0x19, 0x76, 0xbf, 0x0e, 0x9f, 0x73, 0x3e, 0x34, 0x5e, 0xdb,
++  0xc6, 0xf8, 0xbc, 0xcb, 0x07, 0xe4, 0x92, 0x2f, 0xa5, 0xeb, 0x0e, 0xdf,
++  0xd0, 0x79, 0x6d, 0x38, 0x27, 0xb6, 0x31, 0x3a, 0xe9, 0x32, 0x42, 0xcf,
++  0x45, 0x46, 0x9f, 0x14, 0x9b, 0xa6, 0xad, 0x21, 0x48, 0x0f, 0x22, 0x8e,
++  0x1c, 0xc7, 0x19, 0x3b, 0x64, 0x0f, 0x37, 0x48, 0x62, 0x2f, 0x83, 0x6c,
++  0x8c, 0xe2, 0x6c, 0xed, 0x2e, 0x58, 0x18, 0xd2, 0xb4, 0xc6, 0x51, 0x74,
++  0x2b, 0x5b, 0x91, 0x00, 0x80, 0x60, 0x05, 0x02, 0xb7, 0x57, 0x33, 0xde,
++  0x43, 0x0b, 0x7d, 0x51, 0x25, 0xdb, 0x81, 0xe6, 0x8d, 0x60, 0x78, 0x22,
++  0xf2, 0x4c, 0xb4, 0x53, 0x41, 0xa8, 0x58, 0xe3, 0x12, 0x53, 0x28, 0xe0,
++  0x8f, 0x35, 0x12, 0xa0, 0x4a, 0x33, 0xa8, 0xe2, 0x47, 0xfb, 0x4d, 0x2b,
++  0x7d, 0x24, 0x5b, 0xd2, 0xb1, 0xb7, 0x4d, 0x73, 0x76, 0xa8, 0x67, 0x78,
++  0x8f, 0x1a, 0x13, 0xc1, 0x31, 0xfa, 0x48, 0xcd, 0x0f, 0x5b, 0xfd, 0x09,
++  0x8b, 0xfe, 0xb0, 0xaa, 0x5a, 0x94, 0x42, 0x3a, 0xc2, 0xb6, 0xbd, 0xc9,
++  0xa0, 0x3a, 0xb6, 0x27, 0x83, 0x6a, 0xae, 0xc0, 0x13, 0x12, 0xe7, 0x08,
++  0x38, 0x70, 0xe0, 0x11, 0xb2, 0x95, 0x12, 0xc4, 0xa4, 0x2c, 0xa7, 0x7d,
++  0x70, 0xa6, 0xbf, 0xbb, 0x23, 0x4e, 0x8a, 0xfe, 0xec, 0xe3, 0xdb, 0xd1,
++  0x9b, 0x9f, 0x94, 0x1f, 0xb3, 0x4f, 0x44, 0xb9, 0xe2, 0x2c, 0xb8, 0x99,
++  0x0c, 0x80, 0x66, 0x97, 0x12, 0xbb, 0x7f, 0x5f, 0x61, 0x61, 0xf5, 0x36,
++  0x3b, 0x4e, 0xfd, 0x32, 0xf7, 0x0e, 0x10, 0x2e, 0xd6, 0x92, 0x0c, 0x9e,
++  0xb3, 0xfa, 0xf3, 0x21, 0x71, 0x45, 0xb8, 0x67, 0x8b, 0x68, 0xb6, 0x0a,
++  0x4e, 0x2b, 0xc8, 0x5e, 0x9a, 0x6b, 0xc2, 0x38, 0x88, 0xc8, 0xeb, 0xef,
++  0x90, 0x7b, 0xfd, 0xd9, 0xbf, 0xff, 0xfc, 0x8f, 0xc9, 0x20, 0x9f, 0x1d,
++  0x90, 0x28, 0xd8, 0x6b, 0xde, 0x02, 0x90, 0xb8, 0xdb, 0x93, 0x8f, 0x2d,
++  0x42, 0x11, 0xf5, 0x02, 0x62, 0xfe, 0xf2, 0xd7, 0x5a, 0x44, 0x23, 0x1f,
++  0x7a, 0x7a, 0xbf, 0x1a, 0x89, 0x14, 0xb2, 0x22, 0x2c, 0x26, 0x7e, 0x4c,
++  0x51, 0x59, 0x6f, 0xcf, 0x86, 0x89, 0x2f, 0xb4, 0x80, 0xa0, 0x15, 0xba,
++  0xe8, 0xcf, 0x26, 0x98, 0xef, 0x72, 0x2f, 0x5b, 0xaf, 0x1c, 0xdc, 0xc4,
++  0x9d, 0x99, 0x64, 0x96, 0x9d, 0xb9, 0x96, 0x00, 0x9d, 0xb0, 0x0f, 0x4e,
++  0x06, 0x31, 0xc0, 0x0c, 0x36, 0xa5, 0x60, 0x76, 0x1c, 0x6b, 0x7a, 0x7f,
++  0x76, 0x29, 0x5f, 0x41, 0x9e, 0xa0, 0xef, 0x30, 0x42, 0x7f, 0x6c, 0x31,
++  0xc6, 0x94, 0xac, 0x28, 0xb2, 0xbd, 0x21, 0x69, 0x40, 0xdb, 0x5c, 0x8f,
++  0x20, 0xe3, 0x2f, 0x4b, 0x01, 0xcc, 0xae, 0xdb, 0x95, 0x72, 0x48, 0xc3,
++  0x0a, 0xe0, 0xdd, 0x2c, 0x21, 0xe8, 0x75, 0xe3, 0xa4, 0x5c, 0xd6, 0x2e,
++  0x76, 0xd4, 0x41, 0xa1, 0x4a, 0x65, 0xf8, 0x32, 0xb3, 0x95, 0x17, 0x1d,
++  0xa4, 0xb1, 0x48, 0xfb, 0xb3, 0x5f, 0x50, 0x9a, 0x2b, 0x7c, 0x41, 0x95,
++  0x12, 0x53, 0x4e, 0xc9, 0xb3, 0x35, 0x2d, 0x68, 0x68, 0x49, 0xed, 0x8f,
++  0x78, 0x11, 0xc2, 0xf9, 0x7c, 0x38, 0xbc, 0xd9, 0x0d, 0x44, 0xf7, 0xef,
++  0x7f, 0x3b, 0x1c, 0xdd, 0xb7, 0xc0, 0x76, 0x28, 0xa2, 0x9f, 0x1b, 0x2b,
++  0x0a, 0x0a, 0x7a, 0x0a, 0x5e, 0x2a, 0x6b, 0x06, 0x9d, 0x07, 0xad, 0x83,
++  0x30, 0x2b, 0x40, 0x54, 0x42, 0x3f, 0xb2, 0x26, 0x7e, 0x31, 0xfb, 0x44,
++  0x41, 0x51, 0x0a, 0xf3, 0x9e, 0xc2, 0x52, 0x41, 0x00, 0x33, 0xe4, 0xd3,
++  0x8c, 0x8e, 0xe1, 0xbd, 0xe4, 0xdf, 0x60, 0xf6, 0x17, 0xc0, 0x29, 0x53,
++  0xe4, 0xac, 0xfe, 0xf3, 0xe9, 0x08, 0xa9, 0x37, 0xac, 0xf2, 0xf1, 0xd1,
++  0xbc, 0x6b, 0xd2, 0xe7, 0x7b, 0x82, 0xd5, 0xfe, 0xd4, 0xe4, 0x01, 0x1d,
++  0x2c, 0x62, 0x87, 0x3d, 0x80, 0x03, 0xa9, 0x3f, 0x7b, 0x76, 0xd8, 0x81,
++  0x5f, 0x66, 0x8a, 0x18, 0x33, 0x52, 0xca, 0x0f, 0x79, 0x70, 0x45, 0xb9,
++  0xb2, 0xcc, 0x95, 0x9f, 0x98, 0xf9, 0x03, 0x53, 0x60, 0xee, 0x6c, 0x65,
++  0xc5, 0x03, 0xc6, 0x06, 0xbe, 0xc0, 0xaa, 0xb8, 0x53, 0xc8, 0x1c, 0x5a,
++  0x9b, 0xf5, 0x7f, 0xf3, 0x32, 0x82, 0xda, 0xff, 0xef, 0x7d, 0xac, 0x3a,
++  0x07, 0x32, 0xd3, 0xf0, 0x80, 0x97, 0x42, 0x38, 0x7e, 0xe5, 0x88, 0x07,
++  0x5f, 0x40, 0xad, 0x29, 0x6b, 0x52, 0xe2, 0x05, 0x30, 0x9d, 0x37, 0x79,
++  0x7f, 0xc0, 0x9d, 0x9a, 0xcf, 0xff, 0xdf, 0x3d, 0xc3, 0x03, 0xf7, 0x1b,
++  0xf2, 0x0f, 0x95, 0x60, 0x06, 0xa6, 0x70, 0x25, 0x20, 0xf1, 0xd3, 0x0a,
++  0xe8, 0x89, 0xb5, 0x52, 0x3d, 0x48, 0x2d, 0x0d, 0x0e, 0x62, 0x69, 0xac,
++  0x78, 0x91, 0xd7, 0xd6, 0x01, 0xbc, 0x2f, 0x09, 0x84, 0xe4, 0xbd, 0x78,
++  0x42, 0xaa, 0xc4, 0x19, 0x01, 0x88, 0x09, 0xf2, 0x57, 0xa7, 0x9c, 0x3c,
++  0x20, 0x67, 0x20, 0x48, 0xf2, 0x2c, 0x38, 0xcf, 0x4b, 0x77, 0x30, 0x98,
++  0x43, 0x19, 0x2f, 0x7d, 0x2b, 0xc8, 0x92, 0x81, 0x38, 0xe4, 0x06, 0x79,
++  0x38, 0x0a, 0xd6, 0x26, 0x1c, 0xa2, 0xc4, 0x14, 0x06, 0xf7, 0x67, 0x8f,
++  0x92, 0xa0, 0xa6, 0xc9, 0xa0, 0xd2, 0x00, 0xb7, 0xe4, 0xa0, 0x60, 0x39,
++  0x9f, 0xf5, 0xe0, 0x10, 0x56, 0x9e, 0x4f, 0xa3, 0x65, 0x2a, 0xae, 0x7e,
++  0x1a, 0xd3, 0x37, 0x05, 0xe5, 0xcb, 0x22, 0x55, 0xc2, 0x2c, 0x58, 0x26,
++  0x70, 0x70, 0x5b, 0x73, 0xca, 0xdf, 0xc5, 0x14, 0x5f, 0xbf, 0xbf, 0xbb,
++  0x0c, 0x81, 0x62, 0x6b, 0x5c, 0x4e, 0xd3, 0x65, 0x1c, 0x1b, 0x3c, 0x11,
++  0x4f, 0xaf, 0x57, 0xb3, 0x2b, 0xe5, 0x22, 0x5b, 0xa3, 0x8c, 0x86, 0xf9,
++  0x8f, 0x4b, 0x5a, 0xdc, 0x5d, 0xd1, 0x18, 0xd0, 0xcb, 0x8a, 0xef, 0xe0,
++  0x8c, 0x50, 0xe5, 0x75, 0x44, 0xd5, 0x2d, 0x28, 0x91, 0x77, 0x24, 0x58,
++  0x68, 0x8d, 0x6e, 0xaa, 0x6f, 0xa8, 0x25, 0x10, 0xfc, 0x91, 0x95, 0x1c,
++  0xae, 0x8a, 0xf3, 0x79, 0x4c, 0x35, 0x35, 0x4b, 0x55, 0x83, 0x5a, 0x80,
++  0xe6, 0x74, 0x0a, 0xba, 0x75, 0xef, 0xb9, 0xa6, 0x02, 0x94, 0x20, 0x40,
++  0x4c, 0x0c, 0x56, 0x35, 0xf0, 0x4c, 0x35, 0x36, 0x9d, 0xaa, 0xf2, 0x64,
++  0x50, 0xef, 0xef, 0xe5, 0x02, 0x1b, 0x6c, 0xb3, 0xc0, 0xb4, 0x51, 0xf5,
++  0x0b, 0x15, 0x6f, 0x45, 0xaa, 0xab, 0xaa, 0xdb, 0x07, 0xb3, 0x17, 0x6b,
++  0x54, 0x8e, 0x50, 0x04, 0x53, 0x50, 0x95, 0x86, 0xf4, 0xf6, 0x43, 0xa4,
++  0xa9, 0xe9, 0xa7, 0x1f, 0x54, 0x7d, 0x36, 0xb5, 0x2f, 0xd4, 0x5f, 0x5d,
++  0x7e, 0xf7, 0x41, 0x81, 0xe5, 0x78, 0x78, 0x36, 0xb2, 0x55, 0x57, 0x6b,
++  0x11, 0xbd, 0x39, 0x69, 0xd3, 0xbc, 0xbb, 0xfa, 0x78, 0x32, 0x34, 0x61,
++  0xcf, 0x6d, 0xaf, 0xaf, 0x80, 0xc6, 0x48, 0x40, 0x74, 0x42, 0x38, 0x78,
++  0x3c, 0x78, 0x37, 0x1c, 0x7e, 0xbc, 0x30, 0x2f, 0x7e, 0x1b, 0xbe, 0x7a,
++  0x0f, 0xff, 0xae, 0x06, 0xba, 0x57, 0x81, 0x1e, 0xbc, 0xd2, 0x92, 0x0b,
++  0x55, 0xf9, 0xd7, 0x3f, 0x15, 0xf5, 0x55, 0xf2, 0x1b, 0xfb, 0x77, 0x56,
++  0x41, 0xc1, 0xb9, 0x80, 0x6a, 0x83, 0xdf, 0x6b, 0x82, 0x49, 0x37, 0x2f,
++  0x06, 0x86, 0xfa, 0xdc, 0x31, 0x55, 0x1d, 0x5c, 0xd0, 0x5b, 0x3e, 0x60,
++  0x36, 0x69, 0xfa, 0x26, 0xa2, 0xa8, 0x41, 0x95, 0xe1, 0x1f, 0xb0, 0x34,
++  0xca, 0x54, 0x63, 0x13, 0x00, 0xce, 0xd4, 0x05, 0xcf, 0x21, 0x15, 0xb2,
++  0x82, 0xaa, 0x5b, 0xdd, 0xc2, 0x36, 0xf4, 0x00, 0x7d, 0xd1, 0x84, 0xbd,
++  0xb0, 0xae, 0x4b, 0xd8, 0xd0, 0x3b, 0x24, 0xd7, 0xfa, 0xe6, 0x72, 0x7a,
++  0x8d, 0xe8, 0xe3, 0xe8, 0x04, 0xf0, 0xe3, 0x80, 0xf7, 0xa6, 0xfa, 0x41,
++  0xe7, 0x5a, 0xdc, 0xab, 0xef, 0xef, 0x55, 0x15, 0x09, 0x16, 0xeb, 0xbd,
++  0xcf, 0x80, 0xef, 0xb5, 0x45, 0xd3, 0x15, 0x12, 0xe8, 0x5e, 0x93, 0x1c,
++  0xe2, 0x17, 0x9b, 0xa9, 0xf6, 0xc0, 0xac, 0xbf, 0x12, 0xbe, 0xcb, 0x26,
++  0xa4, 0x7a, 0x3d, 0x90, 0x85, 0xf3, 0x49, 0x47, 0x19, 0x6c, 0xa2, 0x1e,
++  0x31, 0xa7, 0x74, 0x3f, 0x66, 0x6b, 0x09, 0x21, 0xbc, 0x00, 0x8c, 0x62,
++  0xc3, 0x95, 0x86, 0x89, 0xd3, 0xe5, 0x10, 0x83, 0xd7, 0x63, 0x11, 0xd8,
++  0x01, 0x65, 0x0f, 0xa9, 0xc2, 0x9a, 0x31, 0x42, 0xd5, 0xa3, 0x2c, 0x86,
++  0x9b, 0x82, 0xa6, 0x7b, 0x34, 0x2e, 0xa9, 0xd2, 0x22, 0x12, 0xb3, 0x99,
++  0xaa, 0x8b, 0x84, 0x57, 0xab, 0x51, 0x4d, 0xed, 0x92, 0xc9, 0xd3, 0xf2,
++  0x81, 0xae, 0x5e, 0x77, 0x08, 0xe5, 0xa1, 0xf4, 0x40, 0x58, 0xaf, 0x3b,
++  0x84, 0xd8, 0x44, 0xc1, 0x2e, 0xd1, 0xa0, 0x6b, 0xbb, 0x60, 0xd6, 0x27,
++  0x18, 0xa4, 0x26, 0x5d, 0xd4, 0xaa, 0xdb, 0xa8, 0x18, 0xc7, 0x40, 0x24,
++  0x5d, 0x13, 0x48, 0x7d, 0x53, 0x52, 0xfe, 0x99, 0x25, 0x34, 0x5b, 0x72,
++  0x0d, 0xb3, 0xc6, 0x18, 0xda, 0xb6, 0x0d, 0x84, 0xad, 0x64, 0xaa, 0xc5,
++  0x6f, 0x40, 0xf1, 0xe5, 0xf1, 0xf1, 0xb3, 0x4b, 0x0b, 0x7a, 0xde, 0x1f,
++  0x56, 0x30, 0xce, 0x87, 0xfa, 0x06, 0x80, 0x14, 0x27, 0xc0, 0x1e, 0x90,
++  0xea, 0x17, 0xd1, 0xd1, 0x44, 0x87, 0x8c, 0x58, 0x91, 0xac, 0xe1, 0xda,
++  0x0b, 0x2f, 0x31, 0x55, 0x7c, 0x0a, 0x18, 0x5a, 0x22, 0x02, 0xe2, 0x08,
++  0xe8, 0xd4, 0xae, 0xac, 0xc9, 0x6d, 0xed, 0xbb, 0x74, 0xb1, 0x9d, 0xdb,
++  0xf2, 0xa0, 0xd8, 0x4b, 0x6e, 0xb1, 0xfb, 0xc4, 0xec, 0x06, 0x3f, 0x0a,
++  0x0b, 0xee, 0xfb, 0xb5, 0x0a, 0xd9, 0x0c, 0x04, 0x7a, 0x9b, 0x96, 0x73,
++  0xd3, 0x88, 0xc0, 0x8e, 0x57, 0xbb, 0xbf, 0x3d, 0x88, 0xde, 0x8e, 0x88,
++  0x1d, 0xd8, 0x60, 0xa6, 0xd4, 0x72, 0x01, 0x10, 0xbc, 0x35, 0x5e, 0xca,
++  0x1f, 0x3b, 0xf3, 0x57, 0xea, 0x0b, 0x01, 0x01, 0x0c, 0x94, 0x7b, 0xc8,
++  0xc1, 0x27, 0xe5, 0x45, 0xbb, 0x1f, 0x61, 0xdf, 0x02, 0x4d, 0x01, 0x78,
++  0x58, 0x5c, 0xe2, 0xc8, 0x01, 0xc6, 0x69, 0x3c, 0x81, 0x5b, 0x65, 0xd5,
++  0x71, 0x51, 0x11, 0x5c, 0x42, 0x75, 0xaf, 0x36, 0x46, 0x74, 0xba, 0x9d,
++  0x08, 0x56, 0x89, 0x8b, 0x9e, 0x03, 0xa7, 0xac, 0xee, 0x86, 0x5c, 0x74,
++  0x49, 0xdd, 0xc3, 0x8e, 0xc7, 0xed, 0xe9, 0x5b, 0xfc, 0x7d, 0x28, 0x45,
++  0x6a, 0xa3, 0xa4, 0x34, 0x95, 0x20, 0x18, 0x90, 0xd2, 0xf1, 0xd4, 0xf6,
++  0x7a, 0xa0, 0x13, 0x12, 0xa6, 0x31, 0xa3, 0x85, 0x04, 0xb2, 0x97, 0x53,
++  0xed, 0x81, 0xdd, 0xe4, 0xb6, 0x3e, 0x00, 0xbb, 0x6c, 0x0f, 0xb4, 0x3e,
++  0x43, 0x01, 0x3a, 0x5a, 0xfa, 0x9e, 0xf0, 0x85, 0x95, 0xb0, 0x54, 0x3b,
++  0x1f, 0x1b, 0xe2, 0x5d, 0xdc, 0x96, 0xb5, 0xf2, 0xe5, 0xc8, 0x1a, 0xeb,
++  0xba, 0x8e, 0xc4, 0xe5, 0xcc, 0x19, 0xdb, 0xba, 0xf4, 0x7b, 0x6b, 0x8c,
++  0xd1, 0xb5, 0x5e, 0xa3, 0x0a, 0xa6, 0x6a, 0xbc, 0x5d, 0xa0, 0x2b, 0xcf,
++  0x1e, 0x7c, 0xf9, 0xe6, 0x4e, 0x27, 0x6c, 0xc3, 0x64, 0xe0, 0x8b, 0x02,
++  0x5a, 0x84, 0xe3, 0xed, 0xb5, 0xbe, 0x6e, 0xc8, 0x2b, 0xc2, 0xed, 0xcf,
++  0x76, 0xc5, 0xde, 0x7e, 0x81, 0x1e, 0x1f, 0x6b, 0x08, 0xe5, 0xfd, 0xfd,
++  0x35, 0x9c, 0x63, 0x5c, 0xff, 0x5a, 0x2c, 0x9b, 0x52, 0x96, 0x66, 0x6c,
++  0xa5, 0x2c, 0xe0, 0x9a, 0xd9, 0xd8, 0x95, 0x21, 0x08, 0x8e, 0xb7, 0x8b,
++  0xe2, 0x79, 0x1b, 0x45, 0x50, 0x7b, 0xfb, 0x12, 0x30, 0x1f, 0x54, 0x9a,
++  0xf4, 0x6d, 0xab, 0xbc, 0x11, 0x38, 0xc3, 0x91, 0xe5, 0xbd, 0xef, 0x16,
++  0x15, 0x48, 0x50, 0x38, 0x56, 0x9d, 0xe3, 0x63, 0x34, 0xb6, 0x82, 0x5f,
++  0x16, 0x85, 0x48, 0x04, 0x5e, 0x2c, 0xa9, 0xd7, 0x11, 0x87, 0xd1, 0xd9,
++  0x22, 0x16, 0x5a, 0x3b, 0xe1, 0x9a, 0x4b, 0x60, 0xe7, 0x08, 0x12, 0xfb,
++  0xdf, 0x16, 0x1b, 0xfc, 0x11, 0x4e, 0xe6, 0xf1, 0xa1, 0x4a, 0x6c, 0xca,
++  0x14, 0xec, 0x90, 0xc7, 0x9f, 0xd7, 0xfb, 0x4a, 0xaa, 0xfa, 0xd3, 0xc3,
++  0x63, 0x49, 0x3d, 0x93, 0x58, 0x30, 0x69, 0x88, 0x64, 0x6c, 0xc8, 0x56,
++  0xac, 0x64, 0x3e, 0x8b, 0x19, 0xbf, 0xbb, 0x42, 0x02, 0x08, 0xae, 0xd8,
++  0x89, 0x29, 0xc4, 0x17, 0x32, 0xf1, 0xf8, 0xd8, 0x3f, 0x3e, 0x1e, 0x88,
++  0xd6, 0x7f, 0x2f, 0x1b, 0xfb, 0xbd, 0x6c, 0xdb, 0xf7, 0x68, 0xd9, 0xc0,
++  0xc2, 0x1d, 0xcd, 0x87, 0xd1, 0x45, 0xd7, 0x9f, 0x9a, 0xac, 0x1d, 0x1f,
++  0xc1, 0x37, 0xe3, 0xc4, 0xb6, 0x45, 0x41, 0xc0, 0x6d, 0xb5, 0x9a, 0xda,
++  0x60, 0x58, 0x96, 0x3f, 0x8f, 0x0c, 0xe4, 0xff, 0xce, 0xfc, 0x07, 0x83,
++  0x42, 0x60, 0x95, 0xae, 0x19, 0x00, 0x00
++};
++const unsigned int pd4cw_html_len = 2575;
 diff --git a/src/spectral_scan.cpp b/src/spectral_scan.cpp
 index 2aa99e7..aa48d56 100644
 --- a/src/spectral_scan.cpp
@@ -331,3 +1310,24 @@ index f170583..f584170 100644
  
  #include "spectral_scan.h"
  #include "lora_setchip.h"
+diff --git a/src/web_functions/web_functions.cpp b/src/web_functions/web_functions.cpp
+index f125981..6ecba36 100644
+--- a/src/web_functions/web_functions.cpp
++++ b/src/web_functions/web_functions.cpp
+@@ -260,6 +260,16 @@ void web_client_html(CommonWebClient web_client)
+         mlog('D', "web.client what=ip ip=%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+     }
+ 
++#if defined(PD4CW_STICK) && defined(ESP32) && !defined(HAS_ETHERNET)
++    // PD4CW LoRa Stick: while the OTA button prepares an update, and for 3 minutes after an update, the address
++    // shows a small status page instead of the web interface (commands/cmd_manage.cpp)
++    {
++        extern bool pd4cwDonePage(WiFiClient &c);
++        if(pd4cwDonePage(web_client))
++            return;
++    }
++#endif
++
+     // WEB-AUTH-01: the login state is a session cookie, checked in work_webpage()
+     work_webpage();
+ }

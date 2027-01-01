@@ -48,7 +48,7 @@ def main():
 
     eerste = BUILD / env(MODULES[0][0])
     gedeeld = {"bootloader.bin": eerste / "bootloader.bin", "partitions.bin": eerste / "partitions.bin",
-               "otadata.bin": REPO / "otadata.bin", "safeboot-s3.bin": REPO / "safeboot-s3.bin"}
+               "otadata.bin": REPO / "otadata.bin", "safeboot-s3.bin": REPO / "safeboot-s3-pd4cw.bin"}  # own Safeboot: update page of the OTA button
     for naam, bron in gedeeld.items():
         shutil.copy2(bron, DOEL / naam)
 

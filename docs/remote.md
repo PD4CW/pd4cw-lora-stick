@@ -30,9 +30,9 @@ flowchart TD
 
 A Pi 4 gives 1.2 A over all USB ports, a Pi 5 1.6 A (5 A supply). With "slow charge" joined, an M22S works on both and a 1 W module on a Pi 5. Otherwise use 5V IN.
 
-**Pi 3B+ over USB:** its USB cuts out above 1.2 A. A 1 W module only works with Wi-Fi off on the stick:
-- enter no Wi-Fi network in the app (and leave Wi-Fi AP off), or
-- on the Pi: `printf -- '--wifi off confirm\r\n' > /dev/ttyACM0`
+**Pi 3B+ over USB:** its USB cuts out above 1.2 A. A 1 W module only works with Wi-Fi at low power or off on the stick:
+- in the app: Settings, WiFi TX Power, 2 dBm (tested; updates with OTA keep working), or
+- Wi-Fi off: enter no Wi-Fi network in the app, or on the Pi `printf -- '--wifi off confirm\r\n' > /dev/ttyACM0`
 
 A 2 W module always needs 5V IN (wires from the Pi's 5 V and GND pins). Not tested.
 

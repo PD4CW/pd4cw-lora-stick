@@ -30,9 +30,9 @@ flowchart TD
 
 Ein Pi 4 liefert 1,2 A über alle USB-Ports, ein Pi 5 1,6 A (mit 5-A-Netzteil). Mit verlötetem „slow charge“ läuft ein M22S an beiden und ein 1-W-Modul an einem Pi 5. Sonst 5V IN verwenden.
 
-**Pi 3B+ über USB:** sein USB schaltet über 1,2 A ab. Ein 1-W-Modul läuft nur mit ausgeschaltetem WLAN am Stick:
-- in der App kein WLAN-Netz eintragen (und WLAN-AP aus lassen), oder
-- am Pi: `printf -- '--wifi off confirm\r\n' > /dev/ttyACM0`
+**Pi 3B+ über USB:** sein USB schaltet über 1,2 A ab. Ein 1-W-Modul läuft nur mit WLAN auf kleiner Leistung oder ausgeschaltet am Stick:
+- in der App: Settings, WiFi TX Power, 2 dBm (getestet; Aktualisieren mit OTA funktioniert weiter), oder
+- WLAN aus: in der App kein WLAN-Netz eintragen, oder am Pi `printf -- '--wifi off confirm\r\n' > /dev/ttyACM0`
 
 Ein 2-W-Modul immer über 5V IN (Drähte von den 5-V- und GND-Pins des Pi). Noch nicht getestet.
 
