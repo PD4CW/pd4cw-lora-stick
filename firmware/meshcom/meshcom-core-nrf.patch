@@ -267,7 +267,7 @@ index a1e4149..e5e3454 100644
  #elif defined(_VARIANT_ISP4520_)
  	return lora_isp4520_init(SX1262);
 diff --git a/src/nrf52/nrf52_ble.cpp b/src/nrf52/nrf52_ble.cpp
-index b5eb53f..7fdc470 100644
+index b5eb53f..f50cbc3 100644
 --- a/src/nrf52/nrf52_ble.cpp
 +++ b/src/nrf52/nrf52_ble.cpp
 @@ -30,7 +30,7 @@
@@ -309,8 +309,18 @@ index b5eb53f..7fdc470 100644
  #elif defined(BOARD_FAKETEC_V4)
  	ble_dis.setManufacturer("FakeTec");
  
+@@ -234,6 +241,9 @@ void init_ble(void)
+ 
+ 	// Start the DFU service first - needed for the OTA update
+ 	ble_dfu.begin();
++#if defined(BOARD_PD4CW_NRF)
++	{ extern void pd4cwOtaBegin(void); pd4cwOtaBegin(); }   // own update service for the web page (pd4cw_ota.cpp)
++#endif
+ 
+ 	ble_dis.begin();
+ 
 diff --git a/src/nrf52/nrf52_main.cpp b/src/nrf52/nrf52_main.cpp
-index d91bcb2..a4f1320 100644
+index d91bcb2..750f498 100644
 --- a/src/nrf52/nrf52_main.cpp
 +++ b/src/nrf52/nrf52_main.cpp
 @@ -977,7 +977,9 @@ void nrf52setup()
@@ -359,13 +369,14 @@ index d91bcb2..a4f1320 100644
  void nrf52loop()
  {
      INSTR_LOOPTICK();
-@@ -1692,6 +1713,10 @@ void nrf52loop()
+@@ -1692,6 +1713,11 @@ void nrf52loop()
      remoteLedTick();   // RM "led flash" pattern (LED-07)
      #endif
      boardLedTick();    // --board led heartbeat; no-op without BOARD_LED
 +    #if defined(BOARD_PD4CW_NRF)
 +    pd4cwIdlePulse();  // soft blue pulse every 10 s while no phone is connected and the board LED is off
 +    { extern void pd4cwBtnLedTick(void); pd4cwBtnLedTick(); }   // button press confirmation (onebutton_functions.cpp)
++    { extern void pd4cwOtaTick(void); pd4cwOtaTick(); }         // firmware update over Bluetooth from a web page (pd4cw_ota.cpp)
 +    #endif
  
      // BP-01/BP-04: close a back-pressure episode with QRV once the TX ring
@@ -385,6 +396,459 @@ index a5de75a..2847c58 100644
      #elif defined(BOARD_FAKETEC_V4)
      digitalWrite(LED_GREEN, !LED_STATE_ON);
      digitalWrite(GPS_EN_PIN, LOW);
+diff --git a/src/nrf52/pd4cw_ota.cpp b/src/nrf52/pd4cw_ota.cpp
+new file mode 100644
+index 0000000..3e45f48
+--- /dev/null
++++ b/src/nrf52/pd4cw_ota.cpp
+@@ -0,0 +1,447 @@
++// PD4CW LoRa Stick (XIAO nRF52840): firmware update over Bluetooth from a web page (Web Bluetooth).
++//
++// Why not the DFU service of the bootloader: Nordic's legacy DFU service (00001530-...) is on the Web Bluetooth
++// blocklist, so browsers cannot use it. This own service has its own UUIDs. The page sends the new application
++// image, the stick keeps it in the 2 MB QSPI flash of the XIAO (unused by MeshCom), checks it and then installs it
++// itself with a short routine that runs from RAM. The Adafruit bootloader is never touched, so USB/UF2 stays the
++// way back whatever happens.
++//
++// Protocol (control characteristic: write with response + notify; data characteristic: write without response):
++//   0x01 START  size u32, crc32 u32          -> 0x81 status (after the QSPI is erased: 0 = ready for data)
++//   data        raw image bytes, in order     -> 0x82 received u32 after every 4096 bytes (and at the end)
++//   0x03 VERIFY                               -> 0x83 status (CRC32, vector table, module name in the image)
++//   0x04 INSTALL                              -> 0x84 0, then the link drops and the stick installs + restarts
++//   0x05 ABORT                                -> 0x85 0
++// Status: 0 ok, 1 busy/state, 2 size, 3 qspi, 4 crc, 5 vector table, 6 wrong module, 7 overflow, 8 battery low.
++//
++// Install (RAM routine, SoftDevice off, interrupts off): bank_0 of the bootloader settings (0xFF000) is first
++// cleared to 0x0000 WITHOUT erasing (power loss from here on = the bootloader stays in its update mode, restore
++// over USB); then the application pages are erased and copied from the QSPI (read through XIP at 0x12000000);
++// finally the settings page gets bank_0 = valid, CRC16 and size of the new image, and the chip resets.
++#if defined(BOARD_PD4CW_NRF)
++
++#include <Arduino.h>
++#include <bluefruit.h>
++#ifndef NRFX_QSPI_DEFAULT_CONFIG_IRQ_PRIORITY
++#define NRFX_QSPI_DEFAULT_CONFIG_IRQ_PRIORITY 7   // not in the Adafruit nrfx_config.h; unused in blocking mode
++#endif
++#include "nrfx_qspi.h"
++#include "nrf_sdm.h"
++
++#ifndef MC_ENV_NAME
++#define MC_ENV_NAME ""
++#endif
++
++// 50443443-5755-5044-4f54-41000000000x ("PD4CW" "UPD" "OTA"), little endian byte order for Bluefruit
++static const uint8_t UUID_SVC[16]  = {0x01,0x00,0x00,0x00,0x00,0x41,0x54,0x4F,0x44,0x50,0x55,0x57,0x43,0x34,0x44,0x50};
++static const uint8_t UUID_CTRL[16] = {0x02,0x00,0x00,0x00,0x00,0x41,0x54,0x4F,0x44,0x50,0x55,0x57,0x43,0x34,0x44,0x50};
++static const uint8_t UUID_DATA[16] = {0x03,0x00,0x00,0x00,0x00,0x41,0x54,0x4F,0x44,0x50,0x55,0x57,0x43,0x34,0x44,0x50};
++
++static BLEService        s_svc(UUID_SVC);
++static BLECharacteristic s_ctrl(UUID_CTRL);
++static BLECharacteristic s_data(UUID_DATA);
++
++#define APP_START      0x27000UL      // after SoftDevice S140 7.3.0
++#define APP_END        0xED000UL      // the bootloader keeps 0xED000-0xF4000 for application data (LittleFS)
++#define SETTINGS_ADDR  0xFF000UL      // Adafruit bootloader settings page
++#define XIP_BASE       0x12000000UL
++#define BUF_SIZE       4096
++
++enum { ST_IDLE, ST_ERASE, ST_RECV, ST_WRITE, ST_VERIFY, ST_READY, ST_INSTALL };
++enum { OK = 0, E_STATE = 1, E_SIZE = 2, E_QSPI = 3, E_CRC = 4, E_VECT = 5, E_MODULE = 6, E_OVERFLOW = 7, E_POWER = 8 };
++
++static volatile uint8_t  s_state = ST_IDLE;
++static volatile uint8_t  s_cmd = 0;          // command from the BLE task, handled in the main loop
++static volatile uint32_t s_argSize = 0, s_argCrc = 0;
++static uint32_t s_size = 0, s_crc32 = 0, s_written = 0, s_eraseAt = 0, s_installAt = 0;
++static uint16_t s_crc16 = 0;
++static uint16_t s_conn = BLE_CONN_HANDLE_INVALID;
++static uint8_t  s_buf[BUF_SIZE] __attribute__((aligned(4)));
++static volatile uint32_t s_bufLen = 0;
++static volatile bool s_overflow = false;
++static bool s_qspiOn = false;
++static bool s_verified = false;
++static uint32_t s_word0 = 0;                 // first word of the staged image (XIP check before installing)
++
++static void reply(uint8_t op, uint8_t st)
++{
++    uint8_t b[2] = {op, st};
++    if (s_conn != BLE_CONN_HANDLE_INVALID) s_ctrl.notify(s_conn, b, 2);
++}
++
++static void replyCount(uint32_t n)
++{
++    uint8_t b[5] = {0x82, (uint8_t)n, (uint8_t)(n >> 8), (uint8_t)(n >> 16), (uint8_t)(n >> 24)};
++    if (s_conn != BLE_CONN_HANDLE_INVALID) s_ctrl.notify(s_conn, b, 5);
++}
++
++// ---- QSPI (P25Q16H, pins from the Seeed schematic v1.1) ----
++static bool qspiCmd(uint8_t op, uint8_t len, uint8_t *rx)
++{
++    nrf_qspi_cinstr_conf_t c = NRFX_QSPI_DEFAULT_CINSTR(op, (nrf_qspi_cinstr_len_t)len);
++    c.io2_level = true;    // WP high
++    c.io3_level = true;    // HOLD high (low would make the flash ignore the instruction)
++    return nrfx_qspi_cinstr_xfer(&c, NULL, rx) == NRFX_SUCCESS;
++}
++
++// The driver is initialised once and then stays: after nrfx_qspi_uninit() this nrfx version never sees READY
++// again on the next ACTIVATE (init fails), so a second attempt without a restart would fail (found on PD4CW-4).
++// Between attempts only the flash chip sleeps (0xB9) and is woken again (0xAB).
++static bool s_qspiInit = false;
++
++// Wake the flash from deep power-down (0xAB) with plain GPIO, BEFORE the QSPI peripheral is activated: on ACTIVATE
++// the peripheral reads the flash status register and waits for WIP = 0; a sleeping flash does not answer, the line
++// reads 0xFF (WIP = 1) and READY never comes (seen on PD4CW-4: STATUS 0xFF000002). variant.cpp puts the flash to
++// sleep the same way at every boot.
++static void qspiWakeGpio(void)
++{
++    const uint8_t CS = 25, SCK = 21, IO0 = 20, WP = 22, HOLD = 23;
++    pinMode(WP, OUTPUT);   digitalWrite(WP, HIGH);
++    pinMode(HOLD, OUTPUT); digitalWrite(HOLD, HIGH);
++    pinMode(SCK, OUTPUT);  digitalWrite(SCK, LOW);
++    pinMode(IO0, OUTPUT);  digitalWrite(IO0, LOW);
++    pinMode(CS, OUTPUT);   digitalWrite(CS, HIGH);
++    delayMicroseconds(10);
++    digitalWrite(CS, LOW);
++    const uint8_t cmd = 0xAB;   // release from deep power-down, SPI mode 0, MSB first
++    for (int8_t b = 7; b >= 0; b--)
++    {
++        digitalWrite(IO0, (cmd >> b) & 1);
++        delayMicroseconds(1);
++        digitalWrite(SCK, HIGH);
++        delayMicroseconds(1);
++        digitalWrite(SCK, LOW);
++    }
++    digitalWrite(CS, HIGH);
++    delayMicroseconds(100);     // tRES1 (P25Q16H: max 8 us)
++}
++
++static bool qspiStart(void)
++{
++    if (s_qspiOn) return true;
++    sd_clock_hfclk_request();                          // HFXO for the QSPI while it is in use (released in qspiStop)
++    uint32_t hfRun = 0;
++    for (int k = 0; k < 50 && !hfRun; k++) { sd_clock_hfclk_is_running(&hfRun); if (!hfRun) delay(1); }
++    if (!s_qspiInit)
++    {
++        qspiWakeGpio();
++        // SCK P0.21, CSN P0.25, IO0 P0.20, IO1 P0.24, IO2 P0.22, IO3 P0.23; single-line FASTREAD/PP (simple, safe)
++        nrfx_qspi_config_t cfg = NRFX_QSPI_DEFAULT_CONFIG(21, 25, 20, 24, 22, 23);
++        cfg.phy_if.sck_freq = NRF_QSPI_FREQ_DIV4;      // 32 MHz / 4 = 8 MHz
++        // The QSPI runs on the 32 MHz crystal (HFXO). nrfx waits only 1 ms for READY after ACTIVATE, less than
++        // the crystal start-up when the radio has not started it (this made the first attempt fail at random).
++        // So request the HFXO through the SoftDevice first and wait until it runs.
++        nrfx_err_t e = nrfx_qspi_init(&cfg, NULL, NULL);
++        if (e == NRFX_ERROR_TIMEOUT)      // driver is initialised anyway; give READY more time ourselves
++        {
++            for (int k = 0; k < 50 && !NRF_QSPI->EVENTS_READY; k++) delay(1);
++            if (NRF_QSPI->EVENTS_READY) { NRF_QSPI->EVENTS_READY = 0; e = NRFX_SUCCESS; }
++        }
++        if (e != NRFX_SUCCESS)
++        {
++            Serial.printf("[PD4CW];ota;qspi;init;%lx\n", (unsigned long)e);
++            if (e == NRFX_ERROR_TIMEOUT) s_qspiInit = true;   // state is INITIALIZED: never call init again
++            sd_clock_hfclk_release();
++            return false;
++        }
++        s_qspiInit = true;
++    }
++    uint8_t id[4] = {0};
++    for (int k = 0; k < 3; k++)
++    {
++        qspiCmd(0xAB, 1, NULL);                        // release from deep power-down (variant.cpp / qspiStop put it there)
++        delayMicroseconds(100);
++        qspiCmd(0x9F, 4, id);                          // JEDEC ID: Puya 0x85 ...
++        if (id[0] != 0x00 && id[0] != 0xFF) break;
++        delay(5);
++    }
++    if (id[0] == 0x00 || id[0] == 0xFF)
++    {
++        Serial.printf("[PD4CW];ota;qspi;id;%02x %02x %02x %02x\n", id[0], id[1], id[2], id[3]);
++        sd_clock_hfclk_release();
++        return false;
++    }
++    s_qspiOn = true;
++    return true;
++}
++
++static void qspiStop(void)
++{
++    if (!s_qspiOn) return;
++    qspiCmd(0xB9, 1, NULL);                            // flash back to deep power-down (about 1 uA)
++    sd_clock_hfclk_release();
++    s_qspiOn = false;
++}
++
++// ---- power: the copy (about 15 s) must not lose power. USB present, or the battery at least 3.5 V ----
++extern float global_batt;   // mV (batt_function_old.cpp); 0 = no reading / no battery
++static bool powerOk(void)
++{
++    uint32_t usb = 0;
++    if (sd_power_usbregstatus_get(&usb) == NRF_SUCCESS && (usb & POWER_USBREGSTATUS_VBUSDETECT_Msk)) return true;
++    return global_batt >= 3500.0f;
++}
++
++// ---- checks ----
++static uint32_t crc32Add(uint32_t c, const uint8_t *p, uint32_t n)
++{
++    c = ~c;
++    while (n--) { c ^= *p++; for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1))); }
++    return ~c;
++}
++
++static uint16_t crc16Add(uint16_t crc, const uint8_t *p, uint32_t n)   // as the bootloader's crc16_compute
++{
++    while (n--)
++    {
++        crc = (uint8_t)(crc >> 8) | (crc << 8);
++        crc ^= *p++;
++        crc ^= (uint8_t)(crc & 0xFF) >> 4;
++        crc ^= (crc << 8) << 4;
++        crc ^= ((crc & 0xFF) << 4) << 1;
++    }
++    return crc;
++}
++
++static uint8_t verifyImage(void)
++{
++    static const char env[] = MC_ENV_NAME;
++    const uint32_t envLen = sizeof(env) - 1;
++    uint32_t c32 = 0; uint16_t c16 = 0xFFFF; bool found = (envLen == 0);
++    uint32_t match = 0;
++    for (uint32_t o = 0; o < s_size; o += BUF_SIZE)
++    {
++        uint32_t n = s_size - o; if (n > BUF_SIZE) n = BUF_SIZE;
++        uint32_t nr = (n + 3) & ~3u;
++        if (nrfx_qspi_read(s_buf, nr, o) != NRFX_SUCCESS) return E_QSPI;
++        if (o == 0)
++        {
++            uint32_t sp = *(uint32_t *)s_buf, rst = *(uint32_t *)(s_buf + 4);
++            s_word0 = sp;
++            if (sp < 0x20000000u || sp > 0x20040000u || (sp & 3) || !(rst & 1) || rst < APP_START || rst >= APP_START + s_size) return E_VECT;
++        }
++        c32 = crc32Add(c32, s_buf, n);
++        c16 = crc16Add(c16, s_buf, n);
++        for (uint32_t i = 0; i < n && !found; i++)                 // exact module name, followed by a 0 byte
++        {
++            if (match == envLen) { found = (s_buf[i] == 0); match = 0; }
++            if (!found) match = (s_buf[i] == (uint8_t)env[match]) ? match + 1 : (s_buf[i] == (uint8_t)env[0] ? 1 : 0);
++        }
++        yield();
++    }
++    if (c32 != s_crc32) return E_CRC;
++    if (!found) return E_MODULE;
++    s_crc16 = c16;
++    return OK;
++}
++
++// ---- install from RAM: no call into flash after the SoftDevice is off ----
++#define RAMFUNC __attribute__((section(".data.pd4cw_ram"), noinline, used, long_call))
++RAMFUNC static void ramInstall(uint32_t len, uint32_t crc16)
++{
++    volatile uint32_t *const set = (volatile uint32_t *)SETTINGS_ADDR;
++    // 0. 32 MHz crystal for the QSPI (the SoftDevice released its request when it was disabled)
++    NRF_CLOCK->EVENTS_HFCLKSTARTED = 0;
++    NRF_CLOCK->TASKS_HFCLKSTART = 1;
++    for (uint32_t w = 0; w < 2000000u && !NRF_CLOCK->EVENTS_HFCLKSTARTED; w++) {}
++    // 1. bank_0 -> 0x0000 without erase (bits 1 -> 0 only): from now on the bootloader treats the app as invalid
++    NRF_NVMC->CONFIG = 1; while (!NRF_NVMC->READY) {}
++    set[0] = set[0] & 0xFFFF0000u; while (!NRF_NVMC->READY) {}
++    // 2. erase the application pages, copy the new image from the QSPI (XIP)
++    const uint32_t end = APP_START + ((len + 4095u) & ~4095u);
++    for (uint32_t a = APP_START; a < end; a += 4096u)
++    {
++        NRF_WDT->RR[0] = 0x6E524635u;
++        NRF_NVMC->CONFIG = 2; while (!NRF_NVMC->READY) {}
++        NRF_NVMC->ERASEPAGE = a; while (!NRF_NVMC->READY) {}
++    }
++    NRF_NVMC->CONFIG = 1; while (!NRF_NVMC->READY) {}
++    volatile const uint32_t *src = (volatile const uint32_t *)XIP_BASE;
++    volatile uint32_t *dst = (volatile uint32_t *)APP_START;
++    for (uint32_t i = 0; i < (len + 3u) / 4u; i++)
++    {
++        dst[i] = src[i];
++        while (!NRF_NVMC->READY) {}
++        if ((i & 1023u) == 0) NRF_WDT->RR[0] = 0x6E524635u;
++    }
++    // 3. settings: bank_0 valid, CRC16, size (layout of bootloader_settings_t)
++    NRF_NVMC->CONFIG = 2; while (!NRF_NVMC->READY) {}
++    NRF_NVMC->ERASEPAGE = SETTINGS_ADDR; while (!NRF_NVMC->READY) {}
++    NRF_NVMC->CONFIG = 1; while (!NRF_NVMC->READY) {}
++    set[0] = 0x0001u | (crc16 << 16);   while (!NRF_NVMC->READY) {}   // bank_0 = BANK_VALID_APP, bank_0_crc
++    set[1] = 0x000000FFu;               while (!NRF_NVMC->READY) {}   // bank_1 = BANK_INVALID_APP
++    set[2] = len;                       while (!NRF_NVMC->READY) {}   // bank_0_size
++    for (int k = 3; k < 8; k++) { set[k] = 0; while (!NRF_NVMC->READY) {} }
++    NRF_NVMC->CONFIG = 0; while (!NRF_NVMC->READY) {}
++    SCB->AIRCR = 0x05FA0004u;           // system reset -> bootloader -> new application
++    while (1) {}
++}
++
++static void install(void)
++{
++    // XIP must give the staged image before the SoftDevice goes; otherwise nothing is touched
++    if (*(volatile uint32_t *)XIP_BASE != s_word0 || *(volatile uint32_t *)(XIP_BASE + 4) < APP_START)
++    {
++        Serial.printf("[PD4CW];ota;fail;xip\n");
++        s_state = ST_IDLE; s_verified = false; qspiStop();
++        return;
++    }
++    Bluefruit.Advertising.restartOnDisconnect(false);
++    if (s_conn != BLE_CONN_HANDLE_INVALID) Bluefruit.disconnect(s_conn);
++    delay(400);
++    if (sd_softdevice_disable() != NRF_SUCCESS)   // nothing touched yet: just restart into the old firmware
++    {
++        NVIC_SystemReset();
++    }
++    __disable_irq();
++    void (*volatile fn)(uint32_t, uint32_t) = ramInstall;
++    fn(s_size, s_crc16);
++}
++
++// ---- BLE callbacks (Bluefruit task): only copy, the main loop does the work ----
++static void ctrlWrite(uint16_t conn, BLECharacteristic *chr, uint8_t *d, uint16_t len)
++{
++    (void)chr;
++    s_conn = conn;
++    if (len < 1) return;
++    if (d[0] == 0x01 && len >= 9)
++    {
++        s_argSize = d[1] | (d[2] << 8) | (d[3] << 16) | ((uint32_t)d[4] << 24);
++        s_argCrc  = d[5] | (d[6] << 8) | (d[7] << 16) | ((uint32_t)d[8] << 24);
++    }
++    s_cmd = d[0];
++}
++
++static void dataWrite(uint16_t conn, BLECharacteristic *chr, uint8_t *d, uint16_t len)
++{
++    (void)conn; (void)chr;
++    if (s_state != ST_RECV) { s_overflow = true; return; }
++    if (s_bufLen + len > BUF_SIZE) { s_overflow = true; return; }
++    memcpy(s_buf + s_bufLen, d, len);
++    s_bufLen += len;
++    if (s_bufLen == BUF_SIZE || s_written + s_bufLen >= s_size) s_state = ST_WRITE;
++}
++
++void pd4cwOtaBegin(void)
++{
++    s_svc.begin();
++    s_ctrl.setProperties(CHR_PROPS_WRITE | CHR_PROPS_NOTIFY);
++    s_ctrl.setPermission(SECMODE_OPEN, SECMODE_OPEN);
++    s_ctrl.setMaxLen(20);
++    s_ctrl.setWriteCallback(ctrlWrite);
++    s_ctrl.begin();
++    s_data.setProperties(CHR_PROPS_WRITE_WO_RESP);
++    s_data.setPermission(SECMODE_NO_ACCESS, SECMODE_OPEN);
++    s_data.setMaxLen(244);
++    s_data.setWriteCallback(dataWrite);
++    s_data.begin();
++}
++
++#if defined(PD4CW_OTA_DIAG)
++// bench only: try the QSPI by itself 20 s and 40 s after boot and print the peripheral registers
++static void qspiDiag(const char *tag)
++{
++    bool ok = qspiStart();
++    uint8_t b[16] __attribute__((aligned(4))) = {0};
++    nrfx_err_t r = ok ? nrfx_qspi_read(b, 16, 0) : NRFX_ERROR_INTERNAL;
++    Serial.printf("[PD4CW];diag;%s;ok;%d;read;%lx;en;%lu;status;%08lx;evready;%lu;psel;%lu,%lu,%lu,%lu,%lu,%lu;if0;%08lx;if1;%08lx;data;%02x%02x%02x%02x\n",
++        tag, ok, (unsigned long)r, (unsigned long)NRF_QSPI->ENABLE, (unsigned long)NRF_QSPI->STATUS, (unsigned long)NRF_QSPI->EVENTS_READY,
++        (unsigned long)NRF_QSPI->PSEL.SCK, (unsigned long)NRF_QSPI->PSEL.CSN, (unsigned long)NRF_QSPI->PSEL.IO0, (unsigned long)NRF_QSPI->PSEL.IO1,
++        (unsigned long)NRF_QSPI->PSEL.IO2, (unsigned long)NRF_QSPI->PSEL.IO3, (unsigned long)NRF_QSPI->IFCONFIG0, (unsigned long)NRF_QSPI->IFCONFIG1,
++        b[0], b[1], b[2], b[3]);
++    qspiStop();
++}
++#endif
++
++// main loop
++void pd4cwOtaTick(void)
++{
++#if defined(PD4CW_OTA_DIAG)
++    static uint8_t s_diag = 0;
++    if (s_diag == 0 && millis() > 20000) { s_diag = 1; qspiDiag("t20"); }
++    if (s_diag == 1 && millis() > 40000) { s_diag = 2; qspiDiag("t40"); }
++#endif
++    uint8_t cmd = s_cmd;
++    if (cmd) s_cmd = 0;
++
++    if (cmd == 0x05) { qspiStop(); s_state = ST_IDLE; s_verified = false; reply(0x85, OK); return; }
++    if (cmd == 0x01)
++    {
++        if (s_state != ST_IDLE && s_state != ST_READY) { reply(0x81, E_STATE); return; }
++        if (s_argSize < 1024 || s_argSize > APP_END - APP_START) { reply(0x81, E_SIZE); return; }
++        if (!powerOk()) { reply(0x81, E_POWER); return; }
++        if (!qspiStart()) { reply(0x81, E_QSPI); return; }
++        s_size = s_argSize; s_crc32 = s_argCrc; s_written = 0; s_bufLen = 0; s_overflow = false; s_eraseAt = 0; s_verified = false;
++        Serial.printf("[PD4CW];ota;start;%lu\n", (unsigned long)s_size);
++        s_state = ST_ERASE;
++        return;
++    }
++    if (cmd == 0x03)
++    {
++        if (s_state != ST_READY) { reply(0x83, E_STATE); return; }
++        s_state = ST_VERIFY;
++        uint8_t r = verifyImage();
++        Serial.printf("[PD4CW];ota;verify;%u\n", r);
++        s_verified = (r == OK);
++        s_state = s_verified ? ST_READY : ST_IDLE;
++        if (!s_verified) qspiStop();
++        reply(0x83, r);
++        return;
++    }
++    if (cmd == 0x04)
++    {
++        if (s_state != ST_READY || !s_verified) { reply(0x84, E_STATE); return; }
++        if (!powerOk()) { reply(0x84, E_POWER); return; }
++        reply(0x84, OK);
++        Serial.printf("[PD4CW];ota;install;%lu\n", (unsigned long)s_size);
++        Serial.flush();
++        s_state = ST_INSTALL;
++        s_installAt = millis() + 300;
++        return;
++    }
++
++    // link gone while updating (page closed, out of range): stop, nothing was installed
++    if (s_state != ST_IDLE && s_state != ST_INSTALL && Bluefruit.connected() == 0)
++    {
++        Serial.printf("[PD4CW];ota;abort;link\n");
++        qspiStop(); s_state = ST_IDLE; s_verified = false; s_conn = BLE_CONN_HANDLE_INVALID;
++        return;
++    }
++
++    switch (s_state)
++    {
++    case ST_ERASE:   // one 64 KB block per pass, the loop keeps running in between
++    {
++        if (s_eraseAt < s_size)
++        {
++            if (nrfx_qspi_erase(NRF_QSPI_ERASE_LEN_64KB, s_eraseAt) != NRFX_SUCCESS) { qspiStop(); s_state = ST_IDLE; reply(0x81, E_QSPI); return; }
++            s_eraseAt += 65536;
++            return;
++        }
++        s_state = ST_RECV;
++        reply(0x81, OK);
++        return;
++    }
++    case ST_WRITE:
++    {
++        uint32_t n = s_bufLen, nw = (n + 3) & ~3u;
++        for (uint32_t i = n; i < nw; i++) s_buf[i] = 0xFF;
++        if (nrfx_qspi_write(s_buf, nw, s_written) != NRFX_SUCCESS) { qspiStop(); s_state = ST_IDLE; reply(0x81, E_QSPI); return; }
++        s_written += n;
++        s_bufLen = 0;
++        replyCount(s_written);
++        s_state = (s_written >= s_size) ? ST_READY : ST_RECV;
++        return;
++    }
++    case ST_RECV:
++        if (s_overflow) { s_overflow = false; qspiStop(); s_state = ST_IDLE; reply(0x81, E_OVERFLOW); }
++        return;
++    case ST_INSTALL:
++        if ((int32_t)(millis() - s_installAt) >= 0) install();
++        return;
++    default:
++        return;
++    }
++}
++
++#endif // BOARD_PD4CW_NRF
 diff --git a/src/onebutton_functions.cpp b/src/onebutton_functions.cpp
 index 02a61e4..d4cc21d 100644
 --- a/src/onebutton_functions.cpp
