@@ -1,0 +1,32 @@
+{
+  "name": "MeshCom for the PD4CW LoRa Stick, XIAO ESP32-S3 + E22P-433M30S",
+  "version": "4.42a-pd4cw-20270101",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "bootloader.bin",
+          "offset": 0
+        },
+        {
+          "path": "partitions.bin",
+          "offset": 32768
+        },
+        {
+          "path": "otadata.bin",
+          "offset": 57344
+        },
+        {
+          "path": "safeboot-s3.bin",
+          "offset": 65536
+        },
+        {
+          "path": "meshcom-e22p-433m30s.bin",
+          "offset": 786432
+        }
+      ]
+    }
+  ]
+}

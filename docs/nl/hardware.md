@@ -32,8 +32,9 @@ DIO2 schakelt TXEN. Een 2N7002 op DIO2 maakt RXEN laag tijdens zenden en 100 kΩ
 ## Extra aansluitingen
 
 - **Twee I2C-aansluitingen (GND, 3V3, SCL, SDA):** sensoren (BME280, INA219), klok of tweede scherm
+- De schermaansluiting is een derde I2C-aansluiting op dezelfde bus
 - **EXT-header:** 5V (alleen USB of 5V IN), 3V3, GND, BAT (2,4-4,2 V), RST (naar GND = reset), DIO en CLK
-  - DIO/CLK op de S3: GPIO41/40, vrij (gps, schakelaar); op de nRF52840: SWDIO/SWCLK; op de C3: niet gebruiken
+  - DIO/CLK op de S3: GPIO41/40. Onze MeshCom: óf een 1-Wire-sensor op DIO (4,7 kΩ van DIO naar 3V3) óf een gps (TX van de gps op DIO, RX op CLK), zie [Firmware](../../firmware/README.nl.md#meshcom). Op de nRF52840: SWDIO/SWCLK; op de C3: niet gebruiken
   - RST, DIO en CLK werken pas als de vier gaatjes onder een platte XIAO met soldeer gevuld zijn, zie [Montage](build.md#montage)
 
 ## Voeding

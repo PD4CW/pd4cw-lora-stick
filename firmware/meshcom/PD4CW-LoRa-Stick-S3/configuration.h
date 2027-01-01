@@ -116,9 +116,13 @@ https://github.com/PD4CW/pd4cw-lora-stick
 #define SX126x_RST E22_NRST
 #define SX126x_GPIO E22_BUSY
 
-#define ENABLE_GPS_DISABLED       // no GPS on this board
+// Optional GPS module on J8 EXT (off by default; app: Settings > Position and GPS > GPS):
+// GPS TX -> J8 pin 6 (DIO, GPIO41), GPS RX -> J8 pin 7 (CLK, GPIO40), power from J8 pin 2 (3V3) and pin 4 (GND).
+// J8 pin 6 is also the default 1-Wire pin (OneWire_GPIO 41): use either GPS or 1-Wire, not both.
+#define GPS_RX_PIN  41
 #define GPS_TX_PIN  40
-#define GPS_RX_PIN  42
+#define GPS_FALLBACK_RX_PIN 40    // crossed wires: a second scan with RX/TX swapped (once, only if the first finds nothing)
+#define GPS_FALLBACK_TX_PIN 41
 
 //#define GPS_BAUDRATE_SOFTCHECK        // GPS Baudratenermittlung wird mit Software Loop geprüft
 //#define ENABLE_GPS_UBLOX_FIX          // UBLOX wird fix festgelegt und kein setup gemacht

@@ -32,8 +32,9 @@ DIO2 switches TXEN. A 2N7002 on DIO2 pulls RXEN low while transmitting and 100 k
 ## Extra connections
 
 - **Two I2C connections (GND, 3V3, SCL, SDA):** sensors (BME280, INA219), clock or second display
+- The display connector is a third I2C connection on the same bus
 - **EXT header:** 5V (USB or 5V IN only), 3V3, GND, BAT (2.4-4.2 V), RST (to GND = reset), DIO and CLK
-  - DIO/CLK on the S3: GPIO41/40, free (GPS, switch); on the nRF52840: SWDIO/SWCLK; on the C3: do not use
+  - DIO/CLK on the S3: GPIO41/40. Our MeshCom: either a 1-Wire sensor on DIO (4.7 kΩ from DIO to 3V3) or a GPS (GPS TX to DIO, GPS RX to CLK), see [Firmware](../firmware/README.md#meshcom). On the nRF52840: SWDIO/SWCLK; on the C3: do not use
   - RST, DIO and CLK only work after filling the four holes under a flat XIAO with solder, see [Assembly](build.md#assembly)
 
 ## Power
