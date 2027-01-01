@@ -4,8 +4,8 @@
 
 | | nRF52840 | ESP32-S3 | ESP32-C3 |
 |---|---|---|---|
-| **MeshCore** | kant-en-klaar | kant-en-klaar (niet voor E22-900M33S) | kant-en-klaar (niet voor E22-900M33S) |
-| **Meshtastic** | radio werkt, scherm vraagt een build | variant in deze repo, niet getest | - |
+| **MeshCore** | [kant-en-klaar](https://flasher.meshcore.io) | [kant-en-klaar](https://flasher.meshcore.io) (niet voor E22-900M33S) | [kant-en-klaar](https://flasher.meshcore.io) (niet voor E22-900M33S) |
+| **Meshtastic** | [radio werkt](https://flasher.meshtastic.org), scherm vraagt een build | variant in deze repo, niet getest | - |
 | **MeshCom** | [browserinstallatie](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=nl), getest | [browserinstallatie](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=nl), getest | - |
 
 ## Vermogensinstellingen

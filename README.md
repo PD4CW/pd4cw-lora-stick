@@ -52,14 +52,14 @@ Days on one 5000 mAh cell, estimated, display off (quiet mesh 1 % transmit time,
 
 | | Quiet | Busy |
 |---|---|---|
-| **nRF + 160 mW** | **14** | **10** |
+| **nRF + 160 mW** | **22** | **15** |
 | nRF + 1 W | 4.5 | 2.3 |
 | nRF + 2 W | 4 | 1.5 |
 | S3 + 1 W | 2.5 | 1.6 |
 
 ## Build one
 
-1. [Order the board](production/README.md) at JLCPCB
+1. [Order the board](production/README.md)
 2. [Parts and assembly](docs/build.md)
 3. [Firmware](firmware/README.md)
 

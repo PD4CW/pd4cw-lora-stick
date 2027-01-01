@@ -4,8 +4,8 @@
 
 | | nRF52840 | ESP32-S3 | ESP32-C3 |
 |---|---|---|---|
-| **MeshCore** | fertig zum Flashen | fertig zum Flashen (nicht für E22-900M33S) | fertig zum Flashen (nicht für E22-900M33S) |
-| **Meshtastic** | Funk läuft, Display braucht einen Build | Variante in diesem Repo, nicht getestet | - |
+| **MeshCore** | [fertig zum Flashen](https://flasher.meshcore.io) | [fertig zum Flashen](https://flasher.meshcore.io) (nicht für E22-900M33S) | [fertig zum Flashen](https://flasher.meshcore.io) (nicht für E22-900M33S) |
+| **Meshtastic** | [Funk läuft](https://flasher.meshtastic.org), Display braucht einen Build | Variante in diesem Repo, nicht getestet | - |
 | **MeshCom** | [Browser-Installation](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=de), getestet | [Browser-Installation](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=de), getestet | - |
 
 ## Leistungseinstellungen

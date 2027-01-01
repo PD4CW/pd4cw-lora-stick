@@ -52,14 +52,14 @@ Tage mit einer 5000-mAh-Zelle, geschätzt, Display aus (ruhiges Netz 1 % Sendeze
 
 | | Ruhig | Belebt |
 |---|---|---|
-| **nRF + 160 mW** | **14** | **10** |
+| **nRF + 160 mW** | **22** | **15** |
 | nRF + 1 W | 4,5 | 2,3 |
 | nRF + 2 W | 4 | 1,5 |
 | S3 + 1 W | 2,5 | 1,6 |
 
 ## Selbst bauen
 
-1. [Platine bestellen](production/README.de.md) bei JLCPCB
+1. [Platine bestellen](production/README.de.md)
 2. [Teile und Aufbau](docs/de/build.md)
 3. [Firmware](firmware/README.de.md)
 

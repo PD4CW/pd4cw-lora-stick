@@ -52,14 +52,14 @@ Dagen op één cel van 5000 mAh, geschat, scherm uit (rustig net 1 % zendtijd, d
 
 | | Rustig | Druk |
 |---|---|---|
-| **nRF + 160 mW** | **14** | **10** |
+| **nRF + 160 mW** | **22** | **15** |
 | nRF + 1 W | 4,5 | 2,3 |
 | nRF + 2 W | 4 | 1,5 |
 | S3 + 1 W | 2,5 | 1,6 |
 
 ## Zelf bouwen
 
-1. [Printje bestellen](production/README.nl.md) bij JLCPCB
+1. [Printje bestellen](production/README.nl.md)
 2. [Onderdelen en montage](docs/nl/build.md)
 3. [Firmware](firmware/README.nl.md)
 
