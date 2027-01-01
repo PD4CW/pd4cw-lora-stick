@@ -59,7 +59,7 @@
 
 <!-- iPhone / iPad (no Web Bluetooth in Safari, Chrome or any normal iOS browser) -->
 <div class="card" id="ios" hidden>
-<b><span data-l="en">On iPhone or iPad, choose one:</span><span data-l="nl">Op iPhone of iPad, kies één manier:</span><span data-l="de">Auf iPhone oder iPad, wähle einen Weg:</span></b>
+<b><span data-l="en">iPhone or iPad (no Bluetooth in the browser there), choose one:</span><span data-l="nl">iPhone of iPad (daar kan Bluetooth niet vanuit de browser), kies één manier:</span><span data-l="de">iPhone oder iPad (dort kein Bluetooth aus dem Browser), wähle einen Weg:</span></b>
 <h3><span data-l="en">1. With the Bluefy browser</span><span data-l="nl">1. Met de browser Bluefy</span><span data-l="de">1. Mit dem Browser Bluefy</span></h3>
 <span data-l="en">Install Bluefy (free) and open this page in it. Then it works as on Android.</span><span data-l="nl">Installeer Bluefy (gratis) en open deze pagina daarin. Dan werkt het net als op Android.</span><span data-l="de">Installiere Bluefy (kostenlos) und öffne diese Seite darin. Dann geht es wie auf Android.</span><br>
 <a class="btn sec" href="https://apps.apple.com/app/id1492822055">Bluefy</a>
@@ -159,7 +159,8 @@
   function layout(){
     const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     const bt=!!navigator.bluetooth;
-    $('web').hidden=!bt; $('ios').hidden=bt||!ios; $('nobt').hidden=bt||ios;
+    $('web').hidden=!bt; $('nobt').hidden=bt||ios;
+    $('ios').hidden=false;                                   // iPhone options: always visible
   }
   function upd(){const m=pick.value;$('zip').href='nrf-'+m+'.zip';$('zip').textContent='nrf-'+m+'.zip';document.querySelectorAll('a.usb').forEach(a=>a.href='index.html#nrf:'+m);try{history.replaceState(null,'','#'+m)}catch(e){}}
   pick.onchange=upd;
