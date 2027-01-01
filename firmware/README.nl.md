@@ -52,16 +52,15 @@ Wis de hele flash voordat je een E22-900M33S plaatst: een oude instelling kan ee
 
 - **Installeren:** [browserinstallatie](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=nl) (Chrome, Edge of Opera op een computer). Vink de eerste keer Erase device aan. Schuifje: rechts voor S3, links voor nRF52840.
 - **In de app:** koppel met 000000, vul je roepnaam in, zet **Auto reconnect** aan (tabblad Connect). Band en vermogen staan al goed voor je module.
-- **Knop** (nRF52840): zet hem aan in de app (Settings, BUTTON). Twee keer = positie zenden, lang = scherm aan/uit. De groene led bevestigt elke druk. Drie keer = track-stand, alleen in de gps-versie (track-stand maakt de ontvangst slechter).
+- **Knop** (nRF52840): zet hem aan in de app (Settings, BUTTON). Twee keer = positie zenden. Gps-versie: drie keer = track-stand (maakt de ontvangst slechter).
 - **1-Wire-temperatuur** (S3): DS18B20 op de EXT-header: 3V3, GND, data op DIO, plus 4,7 kΩ tussen DIO en 3V3. In de app: Settings, Sensor Settings (aantikken om te openen), One Wire. Het veld OneWire Pin leeg laten.
 - **Gps** (S3): module op de EXT-header: 3V3, GND, TX van de gps op DIO, RX van de gps op CLK (omgewisselde draden worden ook gevonden). In de app: Settings, Position and GPS, GPS. Óf gps óf 1-Wire, beide gebruiken DIO. DIO en CLK werken pas als de vier gaatjes onder de XIAO gevuld zijn, zie [Bouwen](../docs/nl/build.md). Neem een u-blox-module: gps uitzetten in de app laat hem dan slapen.
 - **Gps** (nRF52840): kies de gps-versie op de installatiepagina. Module op I2C-1 of I2C-2: 3V3, GND, TX van de gps op SCL, RX van de gps op SDA. Scherm en I2C-sensoren werken in die versie niet. Geen 1-Wire op de nRF52840.
-- **Accu:** zonder cel toont de app No Battery. Laden stopt bij ongeveer 90 %.
 - **Elk jaar bijwerken:** MeshCom stopt met zenden 365 dagen na de bouwdatum. Installeer opnieuw (instellingen blijven) of gebruik OTA.
-- **Getest:** zenden en ontvangen (S3 + E22-400M30S, S3 + E22P-433M30S, nRF52840 + E22-400M22S), accumeting nRF52840, knop en led. Nog niet: gps, nRF52840 + M30S.
+- **Getest:** zenden en ontvangen (S3 + E22-400M30S, S3 + E22P-433M30S, nRF52840 + E22-400M22S), accumeting nRF52840 en knop. Nog niet: gps, nRF52840 + M30S.
 - **Zelf bouwen:** [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) tak `dev` (MeshCom 4.42a), `git apply` [meshcom-core.patch](meshcom/meshcom-core.patch) (S3) of [meshcom-core-nrf.patch](meshcom/meshcom-core-nrf.patch) (nRF52840), kopieer de variantmap uit [meshcom](meshcom) naar `variants/`, bouw `PD4CW-LoRa-Stick-S3-<module>`, `PD4CW-Stick-S3-<E22P-module>` of `PD4CW-Stick-nRF-<module>[-GPS]`.
 
-Wat de patches toevoegen, alleen voor dit printje: DIO2 als zendschakelaar, lichte slaap zonder TXEN-pen, TCXO op 1,8 V, de opdrachten voor RX-boost en ruisscan (schrijffout hersteld), een werkende accumeting en lager ruststroomverbruik op de nRF52840, terugmelding naar de app (accustatus, echt zendvermogen, geen verkeerde band), "geen accu" als er geen cel in zit, een led bij de knop, geen track-stand op de knop zonder gps, en de gps-versie voor de nRF52840.
+Wat de patches toevoegen, alleen voor dit printje: DIO2 als zendschakelaar, lichte slaap zonder TXEN-pen, TCXO op 1,8 V, de opdrachten voor RX-boost en ruisscan (schrijffout hersteld), een werkende accumeting en lager ruststroomverbruik op de nRF52840, terugmelding naar de app (accustatus, echt zendvermogen, geen verkeerde band) en de gps-versie voor de nRF52840.
 
 ## E22P
 

@@ -52,16 +52,15 @@ Vor dem Einbau eines E22-900M33S den ganzen Flash löschen: eine alte Einstellun
 
 - **Installieren:** [Browser-Installation](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=de) (Chrome, Edge oder Opera auf einem Computer). Beim ersten Mal Erase device anhaken. Schiebeschalter: rechts für S3, links für nRF52840.
 - **In der App:** mit 000000 koppeln, Rufzeichen eintragen, **Auto reconnect** einschalten (Reiter Connect). Band und Leistung passen schon zu deinem Modul.
-- **Taster** (nRF52840): in der App einschalten (Settings, BUTTON). Zweimal = Position senden, lang = Display an/aus. Die grüne LED bestätigt jeden Druck. Dreimal = Track-Modus, nur in der GPS-Version (Track-Modus verschlechtert den Empfang).
+- **Taster** (nRF52840): in der App einschalten (Settings, BUTTON). Zweimal = Position senden. GPS-Version: dreimal = Track-Modus (verschlechtert den Empfang).
 - **1-Wire-Temperatur** (S3): DS18B20 an der EXT-Leiste: 3V3, GND, Daten an DIO, dazu 4,7 kΩ zwischen DIO und 3V3. In der App: Settings, Sensor Settings (antippen zum Öffnen), One Wire. Das Feld OneWire Pin leer lassen.
 - **GPS** (S3): Modul an der EXT-Leiste: 3V3, GND, TX des GPS an DIO, RX des GPS an CLK (vertauschte Drähte werden auch erkannt). In der App: Settings, Position and GPS, GPS. Entweder GPS oder 1-Wire, beide nutzen DIO. DIO und CLK funktionieren erst, wenn die vier Löcher unter dem XIAO gefüllt sind, siehe [Aufbau](../docs/de/build.md). Nimm ein u-blox-Modul: GPS in der App ausschalten lässt es dann schlafen.
 - **GPS** (nRF52840): auf der Installationsseite die GPS-Version wählen. Modul an I2C-1 oder I2C-2: 3V3, GND, TX des GPS an SCL, RX des GPS an SDA. Display und I2C-Sensoren funktionieren in dieser Version nicht. Kein 1-Wire am nRF52840.
-- **Akku:** ohne Zelle zeigt die App No Battery. Das Laden endet bei etwa 90 %.
 - **Einmal im Jahr aktualisieren:** MeshCom sendet 365 Tage nach dem Build-Datum nicht mehr. Neu installieren (Einstellungen bleiben) oder OTA nutzen.
-- **Getestet:** Senden und Empfangen (S3 + E22-400M30S, S3 + E22P-433M30S, nRF52840 + E22-400M22S), Akkumessung nRF52840, Taster und LED. Noch nicht: GPS, nRF52840 + M30S.
+- **Getestet:** Senden und Empfangen (S3 + E22-400M30S, S3 + E22P-433M30S, nRF52840 + E22-400M22S), Akkumessung nRF52840 und Taster. Noch nicht: GPS, nRF52840 + M30S.
 - **Selbst bauen:** [MeshCom-Firmware](https://github.com/icssw-org/MeshCom-Firmware) Zweig `dev` (MeshCom 4.42a), `git apply` [meshcom-core.patch](meshcom/meshcom-core.patch) (S3) oder [meshcom-core-nrf.patch](meshcom/meshcom-core-nrf.patch) (nRF52840), Variantenordner aus [meshcom](meshcom) nach `variants/` kopieren, `PD4CW-LoRa-Stick-S3-<Modul>`, `PD4CW-Stick-S3-<E22P-Modul>` oder `PD4CW-Stick-nRF-<Modul>[-GPS]` bauen.
 
-Was die Patches ergänzen, nur für diese Platine: DIO2 als Sendeschalter, Light Sleep ohne TXEN-Pin, TCXO mit 1,8 V, die Befehle für RX-Boost und Rauschscan (Schreibfehler behoben), funktionierende Akkumessung und geringerer Ruhestrom am nRF52840, Rückmeldung an die App (Akkuzustand, echte Sendeleistung, kein falsches Band), „kein Akku“ ohne Zelle, eine LED am Taster, kein Track-Modus am Taster ohne GPS, und die GPS-Version für den nRF52840.
+Was die Patches ergänzen, nur für diese Platine: DIO2 als Sendeschalter, Light Sleep ohne TXEN-Pin, TCXO mit 1,8 V, die Befehle für RX-Boost und Rauschscan (Schreibfehler behoben), funktionierende Akkumessung und geringerer Ruhestrom am nRF52840, Rückmeldung an die App (Akkuzustand, echte Sendeleistung, kein falsches Band) und die GPS-Version für den nRF52840.
 
 ## E22P
 
