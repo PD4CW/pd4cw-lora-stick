@@ -76,7 +76,7 @@ Diese Teile sind bereits bestückt. Nur XIAO, Funkmodul und SMA-Buchse musst du 
 - **Akku:** 21700-Zelle im Halter, oder ein Akku an JST-PH (2,0 mm) oder Kabeln
 - **Extras:** 0,96"-OLED, zwei I2C-Anschlüsse und eine Erweiterungsleiste
 
-**E22 oder E22P?** Beide 1 W auf denselben Pads. Der E22P hat einen SAW-Filter und Empfangsverstärker: an einer Dachantenne nahe DAB-Sendern blieb er ruhig, der E22 bekam 11 dB zusätzliches Rauschen. Der E22 ist sparsamer, günstiger und breitbandiger. Normaler Standort: E22. Mast oder Dach: E22P.
+**E22 oder E22P?** Beide 1 W auf denselben Pads. Der E22P hat einen SAW-Filter und Empfangsverstärker: an einer Dachantenne nahe DAB-Sendern blieb er ruhig, der E22 bekam 11 dB zusätzliches Rauschen. Der E22 ist sparsamer, günstiger und breitbandiger. HF-ruhiger Standort: E22. Städtischer oder besonders hoher Standort: E22P.
 
 Welcher XIAO und welches Funkmodul für dein Netz: siehe die [Schnellauswahl](docs/de/build.md#welcher-xiao-und-welches-funkmodul).
 

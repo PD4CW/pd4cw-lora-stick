@@ -76,7 +76,7 @@ These parts come fitted. Only the XIAO, the radio and the SMA connector are left
 - **Battery:** 21700 cell in a holder, or a battery on JST-PH (2.0 mm) or wires
 - **Extras:** 0.96" OLED, two I2C connections and an expansion header
 
-**E22 or E22P?** Both 1 W on the same pads. The E22P adds a SAW filter and receive amplifier: on a roof antenna near DAB transmitters it stayed quiet, the E22 got 11 dB extra noise. The E22 uses less power, costs less and covers a wider band. Normal location: E22. Mast or roof: E22P.
+**E22 or E22P?** Both 1 W on the same pads. The E22P adds a SAW filter and receive amplifier: on a roof antenna near DAB transmitters it stayed quiet, the E22 got 11 dB extra noise. The E22 uses less power, costs less and covers a wider band. RF-quiet location: E22. Urban or extra high location: E22P.
 
 Which XIAO and which radio for your network: see the [quick choice](docs/build.md#which-xiao-and-which-radio).
 

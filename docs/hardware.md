@@ -10,7 +10,7 @@
 
 Power settings per module: see [Firmware](../firmware/README.md#power-settings).
 
-**E22 or E22P?** Same footprint, both 1 W. The E22P adds a SAW filter and receive amplifier: on a roof antenna near DAB transmitters it stayed quiet, the E22 got 11 dB extra noise. The E22 uses less power (14 vs 18 mA), costs less and covers a wider band. Normal location: E22. Mast or roof: E22P.
+**E22 or E22P?** Same footprint, both 1 W. The E22P adds a SAW filter and receive amplifier: on a roof antenna near DAB transmitters it stayed quiet, the E22 got 11 dB extra noise. The E22 uses less power (14 vs 18 mA), costs less and covers a wider band. RF-quiet location: E22. Urban or extra high location: E22P.
 
 E22-900 covers 868 and 915 MHz. E22-170 (150-170 MHz) fits too, but needs its own firmware settings and usually a licence.
 

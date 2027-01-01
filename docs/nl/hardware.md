@@ -10,7 +10,7 @@
 
 Vermogensinstellingen per module: zie [Firmware](../../firmware/README.nl.md#vermogensinstellingen).
 
-**E22 of E22P?** Zelfde footprint, allebei 1 W. De E22P heeft een SAW-filter en ontvangstversterker: op een dakantenne bij DAB-zenders bleef hij stil, de E22 kreeg 11 dB extra ruis. De E22 is zuiniger (14 tegen 18 mA), goedkoper en breedbandiger. Gewone plek: E22. Mast of dak: E22P.
+**E22 of E22P?** Zelfde footprint, allebei 1 W. De E22P heeft een SAW-filter en ontvangstversterker: op een dakantenne bij DAB-zenders bleef hij stil, de E22 kreeg 11 dB extra ruis. De E22 is zuiniger (14 tegen 18 mA), goedkoper en breedbandiger. RF-rustige locatie: E22. Stedelijke of extra hoge locatie: E22P.
 
 E22-900 dekt 868 en 915 MHz. E22-170 (150-170 MHz) past ook, maar vraagt eigen firmware-instellingen en meestal een machtiging.
 

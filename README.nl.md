@@ -76,7 +76,7 @@ Deze onderdelen zitten er al op. Alleen de XIAO, de radio en de SMA-connector mo
 - **Accu:** 21700-cel in een houder, of een accu op JST-PH (2,0 mm) of draden
 - **Extra's:** 0,96" OLED, twee I2C-aansluitingen en een uitbreidingsheader
 
-**E22 of E22P?** Allebei 1 W op dezelfde pads. De E22P heeft een SAW-filter en ontvangstversterker: op een dakantenne bij DAB-zenders bleef hij stil, de E22 kreeg 11 dB extra ruis. De E22 is zuiniger, goedkoper en breedbandiger. Gewone plek: E22. Mast of dak: E22P.
+**E22 of E22P?** Allebei 1 W op dezelfde pads. De E22P heeft een SAW-filter en ontvangstversterker: op een dakantenne bij DAB-zenders bleef hij stil, de E22 kreeg 11 dB extra ruis. De E22 is zuiniger, goedkoper en breedbandiger. RF-rustige locatie: E22. Stedelijke of extra hoge locatie: E22P.
 
 Welke XIAO en welke radio voor jouw netwerk: zie de [snelle keuze](docs/nl/build.md#welke-xiao-en-welke-radio).
 

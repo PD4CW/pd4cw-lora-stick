@@ -10,7 +10,7 @@
 
 Leistungseinstellungen pro Modul: siehe [Firmware](../../firmware/README.de.md#leistungseinstellungen).
 
-**E22 oder E22P?** Gleicher Footprint, beide 1 W. Der E22P hat einen SAW-Filter und Empfangsverstärker: an einer Dachantenne nahe DAB-Sendern blieb er ruhig, der E22 bekam 11 dB zusätzliches Rauschen. Der E22 ist sparsamer (14 statt 18 mA), günstiger und breitbandiger. Normaler Standort: E22. Mast oder Dach: E22P.
+**E22 oder E22P?** Gleicher Footprint, beide 1 W. Der E22P hat einen SAW-Filter und Empfangsverstärker: an einer Dachantenne nahe DAB-Sendern blieb er ruhig, der E22 bekam 11 dB zusätzliches Rauschen. Der E22 ist sparsamer (14 statt 18 mA), günstiger und breitbandiger. HF-ruhiger Standort: E22. Städtischer oder besonders hoher Standort: E22P.
 
 E22-900 deckt 868 und 915 MHz ab. E22-170 (150-170 MHz) passt auch, braucht aber eigene Firmware-Einstellungen und meist eine Lizenz.
 
