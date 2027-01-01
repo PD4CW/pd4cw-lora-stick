@@ -63,7 +63,7 @@ Days on one 5000 mAh cell, estimated, display off (quiet mesh 1 % transmit time,
 2. [Parts and assembly](docs/build.md)
 3. [Firmware](firmware/README.md)
 
-More: [Hardware](docs/hardware.md) · [Remote management](docs/remote.md) · [Overview (PDF)](docs/PD4CW-LoRa-Stick.pdf) · [Schematic (PDF)](hardware/schematic.pdf) · [KiCad 10 files](hardware) · [Issues](https://github.com/PD4CW/pd4cw-lora-stick/issues)
+More: [Hardware](docs/hardware.md) · [Remote management](docs/remote.md) · [Schematic (PDF)](hardware/schematic.pdf) · [KiCad 10 files](hardware) · [Issues](https://github.com/PD4CW/pd4cw-lora-stick/issues)
 
 ![Bottom](images/bottom.png)
 

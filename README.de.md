@@ -63,7 +63,7 @@ Tage mit einer 5000-mAh-Zelle, geschätzt, Display aus (ruhiges Netz 1 % Sendeze
 2. [Teile und Aufbau](docs/de/build.md)
 3. [Firmware](firmware/README.de.md)
 
-Mehr: [Hardware](docs/de/hardware.md) · [Fernwartung](docs/de/remote.md) · [Übersicht (PDF)](docs/PD4CW-LoRa-Stick-DE.pdf) · [Schaltplan (PDF)](hardware/schematic.pdf) · [KiCad-10-Dateien](hardware) · [Issues](https://github.com/PD4CW/pd4cw-lora-stick/issues)
+Mehr: [Hardware](docs/de/hardware.md) · [Fernwartung](docs/de/remote.md) · [Schaltplan (PDF)](hardware/schematic.pdf) · [KiCad-10-Dateien](hardware) · [Issues](https://github.com/PD4CW/pd4cw-lora-stick/issues)
 
 ![Unterseite](images/bottom.png)
 

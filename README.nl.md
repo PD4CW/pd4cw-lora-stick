@@ -63,7 +63,7 @@ Dagen op één cel van 5000 mAh, geschat, scherm uit (rustig net 1 % zendtijd, d
 2. [Onderdelen en montage](docs/nl/build.md)
 3. [Firmware](firmware/README.nl.md)
 
-Meer: [Hardware](docs/nl/hardware.md) · [Beheer op afstand](docs/nl/remote.md) · [Overzicht (pdf)](docs/PD4CW-LoRa-Stick-NL.pdf) · [Schema (pdf)](hardware/schematic.pdf) · [KiCad 10-bestanden](hardware) · [Issues](https://github.com/PD4CW/pd4cw-lora-stick/issues)
+Meer: [Hardware](docs/nl/hardware.md) · [Beheer op afstand](docs/nl/remote.md) · [Schema (pdf)](hardware/schematic.pdf) · [KiCad 10-bestanden](hardware) · [Issues](https://github.com/PD4CW/pd4cw-lora-stick/issues)
 
 ![Onderkant](images/bottom.png)
 
