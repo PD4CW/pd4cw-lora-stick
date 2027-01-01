@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PD4CW LoRa Stick: update over Bluetooth</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 16px; line-height: 1.45; }
+  h1 { font-size: 1.35em; margin: 0 0 4px; }
+  h2 { font-size: 1.05em; margin: 20px 0 6px; }
+  .sub { opacity: .75; margin: 0 0 14px; }
+  .card { border: 1px solid rgba(128,128,128,.35); border-radius: 10px; padding: 14px; margin: 8px 0; }
+  select { font: inherit; width: 100%; padding: 9px; border-radius: 6px; border: 1px solid rgba(128,128,128,.5); background: transparent; color: inherit; }
+  .btn { display: inline-block; font: inherit; padding: 11px 24px; border-radius: 8px; border: 0; background: #1f6f43; color: #fff; cursor: pointer; text-decoration: none; margin: 6px 0; }
+  .btn.sec { background: transparent; color: inherit; border: 1px solid rgba(128,128,128,.5); }
+  .btn:disabled { opacity: .5; }
+  ol { padding-left: 22px; margin: 6px 0 10px; }
+  li { margin: 5px 0; }
+  #state { margin: 10px 0 0; min-height: 1.4em; }
+  progress { width: 100%; height: 14px; margin-top: 6px; }
+  .ok { color: #2e9a5f; font-weight: 600; }
+  .bad { color: #c0392b; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; font-weight: 600; }
+  [hidden] { display: none !important; }
+  .talen { margin: 0 0 10px; font-size: .95em; }
+  .talen a { cursor: pointer; }
+  [data-l] { display: none; }
+  html[lang=en] [data-l=en], html[lang=nl] [data-l=nl], html[lang=de] [data-l=de] { display: revert; }
+</style>
+</head>
+<body>
+<p class="talen"><a data-set="nl">Nederlands</a> &middot; <a data-set="en">English</a> &middot; <a data-set="de">Deutsch</a></p>
+<h1><span data-l="en">Update over Bluetooth</span><span data-l="nl">Bijwerken via Bluetooth</span><span data-l="de">Über Bluetooth aktualisieren</span></h1>
+<p class="sub">PD4CW LoRa Stick &middot; XIAO nRF52840 &middot; MeshCom 4.42a<br><span data-l="en">Chrome, Edge or Opera, on a computer with Bluetooth or on Android (not Firefox or Safari).</span><span data-l="nl">Chrome, Edge of Opera, op een computer met Bluetooth of op Android (niet Firefox of Safari).</span><span data-l="de">Chrome, Edge oder Opera, auf einem Computer mit Bluetooth oder auf Android (nicht Firefox oder Safari).</span></p>
+
+<div class="card">
+<b><span data-l="en">Your stick</span><span data-l="nl">Jouw stick</span><span data-l="de">Dein Stick</span></b>
+<select id="pick">
+<option value="e22-400m22s">nRF52840 + E22-400M22S</option>
+<option value="e22-400m30s">nRF52840 + E22-400M30S</option>
+<option value="e22-400m22s-gps">nRF52840 + E22-400M22S + GPS</option>
+<option value="e22-400m30s-gps">nRF52840 + E22-400M30S + GPS</option>
+</select>
+</div>
+
+<!-- Android / computer with Chrome: update right here -->
+<div class="card" id="web" hidden>
+<ol>
+<li><span data-l="en">Close the MeshCom app (swipe it away). The stick cannot be found while the app is connected.</span><span data-l="nl">Sluit de MeshCom-app (veeg hem weg). Zolang de app verbonden is, is de stick niet te vinden.</span><span data-l="de">Schließe die MeshCom-App (wegwischen). Solange die App verbunden ist, ist der Stick nicht zu finden.</span></li>
+<li><span data-l="en">Stay close to the stick.</span><span data-l="nl">Blijf dicht bij de stick.</span><span data-l="de">Bleib nah am Stick.</span></li>
+<li><span data-l="en">Tap <b>Update</b> and choose your stick (MC-...).</span><span data-l="nl">Tik op <b>Update</b> en kies je stick (MC-...).</span><span data-l="de">Tippe auf <b>Update</b> und wähle deinen Stick (MC-...).</span></li>
+</ol>
+<button class="btn" id="go">Update</button>
+<button class="btn" id="step2" hidden><span data-l="en">Continue: choose AdaDFU</span><span data-l="nl">Verder: kies AdaDFU</span><span data-l="de">Weiter: AdaDFU wählen</span></button>
+<div id="state"></div>
+<progress id="bar" value="0" max="1" hidden></progress>
+<p><small><span data-l="en">Takes about 4 minutes. Your settings stay.</span><span data-l="nl">Duurt ongeveer 4 minuten. Je instellingen blijven.</span><span data-l="de">Dauert etwa 4 Minuten. Deine Einstellungen bleiben.</span></small></p>
+</div>
+
+<!-- iPhone / iPad, or a browser without Web Bluetooth: Nordic app -->
+<div class="card" id="app" hidden>
+<p id="ios" hidden><b><span data-l="en">On iPhone and iPad: with the free Nordic app</span><span data-l="nl">Op iPhone en iPad: met de gratis app van Nordic</span><span data-l="de">Auf iPhone und iPad: mit der kostenlosen App von Nordic</span></b></p>
+<p id="nobt" hidden><b><span data-l="en">Open this page in Chrome, Edge or Opera to update right here.</span><span data-l="nl">Open deze pagina in Chrome, Edge of Opera om hier meteen bij te werken.</span><span data-l="de">Öffne diese Seite in Chrome, Edge oder Opera, um hier direkt zu aktualisieren.</span></b> <span data-l="en">Or use the free Nordic app:</span><span data-l="nl">Of gebruik de gratis app van Nordic:</span><span data-l="de">Oder nutze die kostenlose App von Nordic:</span></p>
+<ol>
+<li><span data-l="en">Install <b>nRF Device Firmware Update</b>:</span><span data-l="nl">Installeer <b>nRF Device Firmware Update</b>:</span><span data-l="de">Installiere <b>nRF Device Firmware Update</b>:</span><br><a class="btn sec" id="store" href="https://apps.apple.com/app/id1624454660">App Store</a></li>
+<li><span data-l="en">Download the update file:</span><span data-l="nl">Download het updatebestand:</span><span data-l="de">Lade die Update-Datei herunter:</span><br><a class="btn sec" id="zip" href="nrf-e22-400m22s.zip" download>nrf-e22-400m22s.zip</a></li>
+<li><span data-l="en">Close the MeshCom app (swipe it away).</span><span data-l="nl">Sluit de MeshCom-app (veeg hem weg).</span><span data-l="de">Schließe die MeshCom-App (wegwischen).</span></li>
+<li><span data-l="en">In the Nordic app: choose the file, choose your stick (MC-...), start. Stay close to the stick. Your settings stay.</span><span data-l="nl">In de Nordic-app: kies het bestand, kies je stick (MC-...), start. Blijf dicht bij de stick. Je instellingen blijven.</span><span data-l="de">In der Nordic-App: Datei wählen, deinen Stick (MC-...) wählen, starten. Bleib nah am Stick. Deine Einstellungen bleiben.</span></li>
+</ol>
+</div>
+
+<details>
+<summary><span data-l="en">If something goes wrong</span><span data-l="nl">Als er iets misgaat</span><span data-l="de">Wenn etwas schiefgeht</span></summary>
+<ul>
+<li><span data-l="en">Stick not in the list: close the MeshCom app, turn Bluetooth off and on, try again.</span><span data-l="nl">Stick niet in de lijst: sluit de MeshCom-app, zet Bluetooth uit en aan, probeer opnieuw.</span><span data-l="de">Stick nicht in der Liste: MeshCom-App schließen, Bluetooth aus und ein, erneut versuchen.</span></li>
+<li><span data-l="en">Update stopped halfway: start again. The stick waits in update mode (AdaDFU) and keeps your settings.</span><span data-l="nl">Update halverwege gestopt: begin opnieuw. De stick wacht in de updatestand (AdaDFU) en houdt je instellingen.</span><span data-l="de">Update mittendrin abgebrochen: neu starten. Der Stick wartet im Update-Modus (AdaDFU) und behält deine Einstellungen.</span></li>
+<li><span data-l="en">Still stuck: install over USB with a computer on the</span><span data-l="nl">Lukt het niet: installeer via USB met een computer op de</span><span data-l="de">Klappt es nicht: über USB mit einem Computer auf der</span> <a href="index.html#nrf:e22-400m22s" id="usblink"><span data-l="en">install page</span><span data-l="nl">installatiepagina</span><span data-l="de">Installationsseite</span></a><span data-l="de"> installieren</span>.</li>
+</ul>
+</details>
+
+<p><small><a href="index.html"><span data-l="en">Install page</span><span data-l="nl">Installatiepagina</span><span data-l="de">Installationsseite</span></a> &middot; <a href="https://github.com/PD4CW/pd4cw-lora-stick">GitHub</a></small></p>
+
+<script>
+(function(){
+  // Nordic legacy DFU over BLE (SDK 11 style, as the Adafruit nRF52 bootloader of the XIAO nRF52840 speaks it).
+  // App side (MeshCom, Adafruit BLEDfu): enable notify on the control point, write START (0x01) -> the stick jumps
+  // into its bootloader, which advertises as "AdaDFU" (directed at this phone). Bootloader side: START + sizes,
+  // INIT (the .dat), packet receipts, firmware in 20-byte writes, VALIDATE, ACTIVATE (the stick restarts).
+  const SVC='00001530-1212-efde-1523-785feabcd123', CP='00001531-1212-efde-1523-785feabcd123', PKT='00001532-1212-efde-1523-785feabcd123';
+  const PRN=8, CHUNK=20;
+  const $=i=>document.getElementById(i), pick=$('pick'), st=$('state'), bar=$('bar'), go=$('go'), step2=$('step2');
+  const T={
+    en:{sel:'Choose your stick in the list.',jump:'Stick goes to update mode...',re:'Connecting to update mode...',need2:'Tap "Continue" and choose AdaDFU.',erase:'Preparing (erasing)...',send:'Sending',check:'Checking...',done:'Done. The stick restarts. Open the MeshCom app and connect. Your settings stay.',err:'Stopped: ',retry:' Start again; the stick waits in update mode.',cancel:'Nothing chosen.',busy:'Update running, keep this page open.'},
+    nl:{sel:'Kies je stick in de lijst.',jump:'Stick gaat naar de updatestand...',re:'Verbinden met de updatestand...',need2:'Tik op "Verder" en kies AdaDFU.',erase:'Voorbereiden (wissen)...',send:'Versturen',check:'Controleren...',done:'Klaar. De stick start opnieuw. Open de MeshCom-app en verbind. Je instellingen blijven.',err:'Gestopt: ',retry:' Begin opnieuw; de stick wacht in de updatestand.',cancel:'Niets gekozen.',busy:'Update bezig, laat deze pagina open.'},
+    de:{sel:'Wähle deinen Stick in der Liste.',jump:'Stick wechselt in den Update-Modus...',re:'Verbinde mit dem Update-Modus...',need2:'Tippe auf "Weiter" und wähle AdaDFU.',erase:'Vorbereiten (löschen)...',send:'Senden',check:'Prüfen...',done:'Fertig. Der Stick startet neu. Öffne die MeshCom-App und verbinde. Deine Einstellungen bleiben.',err:'Abgebrochen: ',retry:' Neu starten; der Stick wartet im Update-Modus.',cancel:'Nichts gewählt.',busy:'Update läuft, diese Seite offen lassen.'}};
+  const t=k=>(T[document.documentElement.lang]||T.en)[k];
+  const say=(k,x,cls)=>{st.innerHTML='<span class="'+(cls||'')+'">'+t(k)+(x||'')+'</span>'};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  let busy=false;
+
+  async function files(){const m=pick.value;const [a,d]=await Promise.all([fetch('nrf-'+m+'.bin'),fetch('nrf-'+m+'.dat')]);if(!a.ok||!d.ok)throw new Error('file');return [new Uint8Array(await a.arrayBuffer()),new Uint8Array(await d.arrayBuffer())];}
+
+  // one notification queue per control point
+  function queue(ch){const q=[];let w=null;ch.addEventListener('characteristicvaluechanged',e=>{const v=new Uint8Array(e.target.value.buffer);if(w){const r=w;w=null;r(v);}else q.push(v);});
+    return (ms)=>new Promise((res,rej)=>{if(q.length)return res(q.shift());w=res;setTimeout(()=>{if(w===res){w=null;rej(new Error('timeout'));}},ms||20000);});}
+
+  async function bootloaderUpdate(dev,app,dat){
+    const gatt=dev.gatt.connected?dev.gatt:await dev.gatt.connect();
+    const svc=await gatt.getPrimaryService(SVC), cp=await svc.getCharacteristic(CP), pk=await svc.getCharacteristic(PKT);
+    const next=queue(cp); await cp.startNotifications();
+    const w=(c,b)=>c.writeValueWithResponse(new Uint8Array(b)), wn=(b)=>pk.writeValueWithoutResponse(b);
+    const expect=async(op,ms)=>{const r=await next(ms);if(r[0]!==0x10||r[1]!==op||r[2]!==1)throw new Error('dfu '+op+'/'+(r[2]||'?'));};
+    say('erase');
+    await w(cp,[0x01,0x04]);                                            // START DFU, application
+    const sz=new Uint8Array(12);new DataView(sz.buffer).setUint32(8,app.length,true);await wn(sz);
+    await expect(0x01,60000);                                           // erase can take a while
+    await w(cp,[0x02,0x00]);await wn(dat);await w(cp,[0x02,0x01]);await expect(0x02);   // init packet
+    await w(cp,[0x08,PRN,0x00]);                                        // receipt every PRN packets
+    await w(cp,[0x03]);                                                 // receive firmware
+    bar.hidden=false;bar.value=0;let n=0;
+    for(let o=0;o<app.length;o+=CHUNK){
+      await wn(app.slice(o,o+CHUNK));n++;
+      if(n%PRN===0){const r=await next();if(r[0]!==0x11)throw new Error('prn');bar.value=(o+CHUNK)/app.length;if(n%(PRN*25)===0)say('send',' '+Math.round(100*bar.value)+' %');}
+    }
+    await expect(0x03,30000);
+    say('check');await w(cp,[0x04]);await expect(0x04,30000);           // validate
+    try{await w(cp,[0x05]);}catch(e){}                                  // activate + reset (link drops)
+    bar.value=1;say('done','', 'ok');
+  }
+
+  async function findDfu(dev){                                          // the bootloader advertises to this phone
+    say('re');
+    for(let i=0;i<6;i++){try{await sleep(1500);await dev.gatt.connect();await dev.gatt.getPrimaryService(SVC);return dev;}catch(e){}}
+    return null;
+  }
+
+  async function start(){
+    if(busy)return;busy=true;go.disabled=true;step2.hidden=true;bar.hidden=true;
+    try{
+      const [app,dat]=await files();
+      say('sel');
+      const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'MC-'},{name:'AdaDFU'},{services:[SVC]}],optionalServices:[SVC]});
+      say('busy');
+      const gatt=await dev.gatt.connect();const svc=await gatt.getPrimaryService(SVC);
+      if(dev.name==='AdaDFU'){await bootloaderUpdate(dev,app,dat);}      // already waiting in update mode
+      else{
+        const cp=await svc.getCharacteristic(CP);await cp.startNotifications();
+        say('jump');try{await cp.writeValueWithResponse(new Uint8Array([0x01,0x04]));}catch(e){}
+        try{gatt.disconnect();}catch(e){}
+        const again=await findDfu(dev);
+        if(again){await bootloaderUpdate(again,app,dat);}
+        else{say('need2');step2.hidden=false;
+          step2.onclick=async()=>{step2.hidden=true;try{const d2=await navigator.bluetooth.requestDevice({filters:[{name:'AdaDFU'},{services:[SVC]}],optionalServices:[SVC]});await bootloaderUpdate(d2,app,dat);}catch(e){fail(e);}busy=false;go.disabled=false;};
+          return;}
+      }
+    }catch(e){fail(e);}
+    busy=false;go.disabled=false;
+  }
+  function fail(e){if(e&&e.name==='NotFoundError'){say('cancel');return;}say('err',(e&&e.message?e.message:e)+'.'+t('retry'),'bad');}
+  go.onclick=start;
+
+  function layout(){
+    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    const bt=!!navigator.bluetooth&&!ios;
+    $('web').hidden=!bt; $('app').hidden=bt; $('ios').hidden=!ios; $('nobt').hidden=ios||bt;
+    $('store').href=ios?'https://apps.apple.com/app/id1624454660':'https://play.google.com/store/apps/details?id=no.nordicsemi.android.dfu';
+    $('store').textContent=ios?'App Store':'Google Play';
+  }
+  function upd(){const m=pick.value;$('zip').href='nrf-'+m+'.zip';$('zip').textContent='nrf-'+m+'.zip';$('usblink').href='index.html#nrf:'+m;try{history.replaceState(null,'','#'+m)}catch(e){}}
+  pick.onchange=upd;
+  function setLang(l){document.documentElement.lang=l;try{localStorage.setItem('pd4cw-lang',l)}catch(e){}
+    document.querySelectorAll('.talen a').forEach(a=>{a.style.fontWeight=a.dataset.set===l?'700':'400';a.style.textDecoration=a.dataset.set===l?'none':'underline';});
+    document.title={en:'PD4CW LoRa Stick: update over Bluetooth',nl:'PD4CW LoRa Stick: bijwerken via Bluetooth',de:'PD4CW LoRa Stick: über Bluetooth aktualisieren'}[l];}
+  document.querySelectorAll('.talen a').forEach(a=>a.onclick=()=>setLang(a.dataset.set));
+  let l0=new URLSearchParams(location.search).get('lang');try{l0=l0||localStorage.getItem('pd4cw-lang')}catch(e){}
+  l0=l0||((navigator.language||'en').slice(0,2));if(!['en','nl','de'].includes(l0))l0='en';
+  const h=location.hash.slice(1);if(h&&[...pick.options].some(o=>o.value===h))pick.value=h;
+  layout();upd();setLang(l0);
+})();
+</script>
+</body>
+</html>
