@@ -5,7 +5,7 @@
 | | nRF52840 | ESP32-S3 | ESP32-C3 |
 |---|---|---|---|
 | **MeshCore** | [fertig zum Flashen](https://flasher.meshcore.io) | [fertig zum Flashen](https://flasher.meshcore.io) (nicht für E22-900M33S) | [fertig zum Flashen](https://flasher.meshcore.io) (nicht für E22-900M33S) |
-| **Meshtastic** | [Funk läuft](https://flasher.meshtastic.org), Display braucht einen Build | Variante in diesem Repo, nicht getestet | - |
+| **Meshtastic** | [Funk läuft](https://flasher.meshtastic.org), Display braucht einen Build | [Build-Dateien in diesem Repo](meshtastic/pd4cw-lora-stick-s3), nicht gebaut oder getestet | - |
 | **MeshCom** | [Browser-Installation](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=de), getestet | [Browser-Installation](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=de), getestet | - |
 
 ## Leistungseinstellungen
@@ -20,8 +20,8 @@ Die Einstellung steuert den Funkchip; der Verstärker im Modul macht den Rest (e
 | E22-400M22S, E22-900M22S | 22 | 22 |
 | E22-400M30S, E22-900M30S | 18 | 18 |
 | E22P-433M30S | 12 | 15 |
-| E22P-868M30S | 10 | 18 |
-| E22P-915M30S | 13 | 18 |
+| E22P-868M30S | 10 | 13 |
+| E22P-915M30S | 13 | 16 |
 | E22-400M33S | 21 | 21 |
 | **E22-900M33S** | **8** | **9** |
 

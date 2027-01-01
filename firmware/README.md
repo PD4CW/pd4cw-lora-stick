@@ -5,7 +5,7 @@
 | | nRF52840 | ESP32-S3 | ESP32-C3 |
 |---|---|---|---|
 | **MeshCore** | [ready to flash](https://flasher.meshcore.io) | [ready to flash](https://flasher.meshcore.io) (not for E22-900M33S) | [ready to flash](https://flasher.meshcore.io) (not for E22-900M33S) |
-| **Meshtastic** | [radio works](https://flasher.meshtastic.org), display needs a build | variant in this repo, not tested | - |
+| **Meshtastic** | [radio works](https://flasher.meshtastic.org), display needs a build | [build files in this repo](meshtastic/pd4cw-lora-stick-s3), not built or tested | - |
 | **MeshCom** | [browser install](https://pd4cw.github.io/pd4cw-lora-stick/flash/), tested | [browser install](https://pd4cw.github.io/pd4cw-lora-stick/flash/), tested | - |
 
 ## Power settings
@@ -20,8 +20,8 @@ The setting drives the radio chip; the amplifier in the module does the rest (an
 | E22-400M22S, E22-900M22S | 22 | 22 |
 | E22-400M30S, E22-900M30S | 18 | 18 |
 | E22P-433M30S | 12 | 15 |
-| E22P-868M30S | 10 | 18 |
-| E22P-915M30S | 13 | 18 |
+| E22P-868M30S | 10 | 13 |
+| E22P-915M30S | 13 | 16 |
 | E22-400M33S | 21 | 21 |
 | **E22-900M33S** | **8** | **9** |
 

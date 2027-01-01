@@ -25,9 +25,9 @@ MODULES = [
     ("E22-400M33S", "433", 21, 21, "2 W"),
     ("E22-900M30S", "868", 18, 18, "1 W"),
     ("E22-900M22S", "868", 22, 22, "160 mW"),
-    ("E22P-868M30S", "868", 10, 18, "1 W at 10 dBm, solder the E22P 868/915 pads"),
+    ("E22P-868M30S", "868", 10, 13, "1 W at 10 dBm, solder the E22P 868/915 pads"),
     ("E22-900M33S", "868", 8, 8, "2 W at 8 dBm; any other firmware can destroy this module"),
-    ("E22P-915M30S", "915", 13, 18, "1 W, solder the E22P 868/915 pads"),
+    ("E22P-915M30S", "915", 13, 16, "1 W, solder the E22P 868/915 pads"),
 ]
 
 

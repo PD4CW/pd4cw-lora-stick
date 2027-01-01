@@ -5,7 +5,7 @@
 | | nRF52840 | ESP32-S3 | ESP32-C3 |
 |---|---|---|---|
 | **MeshCore** | [kant-en-klaar](https://flasher.meshcore.io) | [kant-en-klaar](https://flasher.meshcore.io) (niet voor E22-900M33S) | [kant-en-klaar](https://flasher.meshcore.io) (niet voor E22-900M33S) |
-| **Meshtastic** | [radio werkt](https://flasher.meshtastic.org), scherm vraagt een build | variant in deze repo, niet getest | - |
+| **Meshtastic** | [radio werkt](https://flasher.meshtastic.org), scherm vraagt een build | [bouwbestanden in deze repo](meshtastic/pd4cw-lora-stick-s3), niet gebouwd of getest | - |
 | **MeshCom** | [browserinstallatie](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=nl), getest | [browserinstallatie](https://pd4cw.github.io/pd4cw-lora-stick/flash/?lang=nl), getest | - |
 
 ## Vermogensinstellingen
@@ -20,8 +20,8 @@ De instelling stuurt de radiochip; de versterker in de module doet de rest (een 
 | E22-400M22S, E22-900M22S | 22 | 22 |
 | E22-400M30S, E22-900M30S | 18 | 18 |
 | E22P-433M30S | 12 | 15 |
-| E22P-868M30S | 10 | 18 |
-| E22P-915M30S | 13 | 18 |
+| E22P-868M30S | 10 | 13 |
+| E22P-915M30S | 13 | 16 |
 | E22-400M33S | 21 | 21 |
 | **E22-900M33S** | **8** | **9** |
 
