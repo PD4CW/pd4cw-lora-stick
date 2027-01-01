@@ -17,7 +17,11 @@ https://github.com/PD4CW/pd4cw-lora-stick
 #define ENABLE_SHT21_DISABLED
 #define LORA_MODULE_PA_HINT   // the module may have its own amplifier: hint at the TX power on the setup page
 
+#if defined(PD4CW_NRF_GPS)
+#define ENABLE_RAK_GPS   // GPS version: serial GPS on XIAO D6/D7 (J3/J4: GPS TX -> SCL/D7, GPS RX -> SDA/D6), no display/I2C
+#else
 #define OLED
+#endif
 #define USE_RAK4630
 
 // D0: user button (SW2 on the left) to GND, pull-up in the chip

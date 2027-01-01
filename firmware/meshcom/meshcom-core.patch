@@ -1,3 +1,39 @@
+diff --git a/src/batt_functions.cpp b/src/batt_functions.cpp
+index f78fc47..514d6ae 100644
+--- a/src/batt_functions.cpp
++++ b/src/batt_functions.cpp
+@@ -527,6 +527,19 @@ static void battUvloOnSample(void)
+ 
+ // One real ADC sample: raw value incl. --batt factor and multiplier -> pipeline (detector on the
+ // raw value, EMA) -> cached value. Debug output only here, i.e. once per sample.
++#if defined(PD4CW_STICK)
++// PD4CW LoRa Stick: without a cell the battery node is the output of two chargers (TP4056 on the board + the
++// XIAO's own charger) without a load; it swings slowly (measured 4.07-4.92 V, ~800 mV over 10 s) and the 14 ms
++// window of BAT-03 does not see it (38-52 mV). A cell moves < 70 mV over the same span (measured, also with
++// 1 W TX, which is never sampled anyway). So the detector gets the spread of the last 10 raw samples (~10 s)
++// and MeshCom's own limit BATT_DETECT_MAX_WINDOW_SPREAD_MV (300 mV) decides.
++static float pd4cwRollingSpread(float mv)
++{
++    static float ring[10]; static uint8_t n = 0, pos = 0;
++    ring[pos] = mv; pos = (uint8_t)((pos + 1) % 10); if (n < 10) n++;
++    return battWindowSpread(ring, n);
++}
++#endif
+ static void battTakeSample(uint32_t now)
+ {
+ 	battLoadParams();
+@@ -551,7 +564,11 @@ static void battTakeSample(uint32_t now)
+ 
+ 		battFeedSampleSpread(rawVoltage*1000.0f, windowSpreadMv, fBattMax*1000.0f, now);
+ 	#else
++		#if defined(PD4CW_STICK)
++		battFeedSampleSpread(rawVoltage*1000.0f, pd4cwRollingSpread(rawVoltage*1000.0f), fBattMax*1000.0f, now);
++		#else
+ 		battFeedSample(rawVoltage*1000.0f, fBattMax*1000.0f, now);
++		#endif
+ 	#endif
+ 
+ 	#if defined(BOARD_WIRELESS_PAPER)
 diff --git a/src/commands/cmd_help.cpp b/src/commands/cmd_help.cpp
 index 815a34d..946e5f8 100644
 --- a/src/commands/cmd_help.cpp
@@ -85,8 +121,31 @@ index 4e1e198..b435d58 100644
      {"setboostedgain on", cmdSetboostedgainOn},
      {"setboostedgain off", cmdSetboostedgainOff},
  #endif
+diff --git a/src/commands/cmd_replies.cpp b/src/commands/cmd_replies.cpp
+index 2489aca..d7775ad 100644
+--- a/src/commands/cmd_replies.cpp
++++ b/src/commands/cmd_replies.cpp
+@@ -305,6 +305,18 @@ static void replyInfo(CmdCtx &ctx)
+         // BAT-04 (upstream #1073): third info register for live status, here the battery charge
+         // state. Only sent when known, so boards without a PMU keep their I/IS1 burst unchanged.
+         const BattChargeInfo bci = global_batt_charge;
++        #if defined(PD4CW_STICK)
++        // PD4CW LoRa Stick (no PMU): tell the app "no battery" when the battery detector says so, and "unknown"
++        // otherwise, so a "No Battery" shown earlier disappears again when a cell is fitted (app: BatteryCharge.ts).
++        if(bci.state == BCS_UNKNOWN)
++        {
++            JsonDocument idoc2;
++            idoc2["TYP"] = "IS2";
++            idoc2["CHG"] = battHardwarePresent() ? "unknown" : "no battery";
++            sendBleJsonRegister(idoc2);
++        }
++        else
++        #endif
+         if(bci.state != BCS_UNKNOWN)
+         {
+             JsonDocument idoc2;
 diff --git a/src/esp32/esp32_main.cpp b/src/esp32/esp32_main.cpp
-index 9e8080b..6e0d5a2 100644
+index 9e8080b..2e18cb5 100644
 --- a/src/esp32/esp32_main.cpp
 +++ b/src/esp32/esp32_main.cpp
 @@ -1450,6 +1450,10 @@ int loraChipBegin(void)
@@ -110,6 +169,16 @@ index 9e8080b..6e0d5a2 100644
      st = radio.setDio2AsRfSwitch(true);
      if(st != RADIOLIB_ERR_NONE) {
          mlog('E', "radio.config_fail what=dio2 why=config");
+@@ -4602,6 +4607,9 @@ void esp32loop()
+     #endif
+ 
+     boardLedTick();   // --board led heartbeat (30 ms / 2 s); yields to RM hold and OneWire, no-op without an LED pin
++    #if defined(PD4CW_STICK)
++    { extern void pd4cwBtnLedTick(void); pd4cwBtnLedTick(); }   // button press confirmation (onebutton_functions.cpp)
++    #endif
+ 
+     // D1-10: the shared scheduler runs at function scope, BEFORE the
+     // BOARD_T5_EPAPER / if(bRadio) block below. Six of its seven jobs (battery,
 diff --git a/src/esp32/lowpower_board.h b/src/esp32/lowpower_board.h
 index 3d17dee..4a89d10 100644
 --- a/src/esp32/lowpower_board.h
@@ -124,6 +193,105 @@ index 3d17dee..4a89d10 100644
  #elif defined(BOARD_E22_S3)
  #define LP_RADIO_RX_IRQ_PIN E22_DIO1
  #define LP_RADIO_HELD_PINS  E22_NSS, E22_NRST, E22_RXEN, E22_TXEN   // RXEN low in receive = a deaf node
+diff --git a/src/onebutton_functions.cpp b/src/onebutton_functions.cpp
+index 02a61e4..d4cc21d 100644
+--- a/src/onebutton_functions.cpp
++++ b/src/onebutton_functions.cpp
+@@ -45,8 +45,53 @@ extern bool wpArrived;     // loop_functions.cpp: a message arrived since the la
+ extern bool wpLiveNewest;   // loop_functions.cpp: the panel shows the newest message of an arrival no click has stepped from
+ #endif
+ 
++#if defined(PD4CW_STICK)
++// PD4CW LoRa Stick: confirm a button press on the XIAO LED: 1, 2 or 3 short flashes, or 2 s on for a long press.
++// nRF52840: the green LED of the RGB LED, soft (PWM, active low), apart from the blue idle pulse. ESP32-S3: the
++// user LED (BOARD_LED, GPIO21). Non-blocking (pd4cwBtnLedTick() from the main loop); does nothing while the app's
++// board LED is switched on, so the two never mix.
++static uint8_t  s_pdBtnFlashes = 0;   // flashes still to show (each on + off)
++static bool     s_pdBtnLong = false;
++static bool     s_pdBtnLit = false;
++static uint32_t s_pdBtnT0 = 0;
++extern int boardLedModeGet(void);
++static void pd4cwBtnLedWrite(bool lit)
++{
++    s_pdBtnLit = lit;
++    #if defined(BOARD_PD4CW_NRF)
++    analogWrite(LED_GREEN, lit ? 128 : 255);   // active low: 255 = dark, 128 = about 50 %
++    #elif defined(BOARD_LED)
++    pinMode(BOARD_LED, OUTPUT);
++    digitalWrite(BOARD_LED, lit ? (BOARD_LED_ACTIVE_LOW ? LOW : HIGH) : (BOARD_LED_ACTIVE_LOW ? HIGH : LOW));
++    #endif
++}
++static void pd4cwBtnLed(uint8_t flashes, bool longOn)
++{
++    if (boardLedModeGet() != 0) return;   // the board LED is in use
++    s_pdBtnFlashes = flashes;
++    s_pdBtnLong = longOn;
++    s_pdBtnT0 = millis();
++    pd4cwBtnLedWrite(true);
++}
++void pd4cwBtnLedTick(void)
++{
++    if (!s_pdBtnLit && s_pdBtnFlashes == 0) return;
++    const uint32_t el = millis() - s_pdBtnT0;
++    if (s_pdBtnLong)
++    {
++        if (el >= 2000) { pd4cwBtnLedWrite(false); s_pdBtnLong = false; s_pdBtnFlashes = 0; }
++        return;
++    }
++    if (s_pdBtnLit && el >= 120) { pd4cwBtnLedWrite(false); s_pdBtnT0 = millis(); if (s_pdBtnFlashes > 0) s_pdBtnFlashes--; }
++    else if (!s_pdBtnLit && s_pdBtnFlashes > 0 && el >= 250) { pd4cwBtnLedWrite(true); s_pdBtnT0 = millis(); }
++}
++#endif
++
+ void singleClick()
+ {
++  #if defined(PD4CW_STICK)
++  pd4cwBtnLed(1, false);
++  #endif
+   if(beepAlarmClear()) return;   // NOTIFY-01: the click that ends a beeper alarm does nothing else
+ 
+   if(bDisplayCont)
+@@ -355,6 +400,9 @@ void singleClick()
+ 
+ void doubleClick()
+ {
++  #if defined(PD4CW_STICK)
++  pd4cwBtnLed(2, false);
++  #endif
+ 
+   if(bDisplayCont)
+     mlog('D', "ui.button gpio=%i action=double", iButtonPin);
+@@ -385,6 +433,9 @@ void doubleClick()
+ 
+ void tripleClick()
+ {
++  #if defined(PD4CW_STICK)
++  pd4cwBtnLed(3, false);
++  #endif
+   if(bDisplayCont)
+     mlog('D', "ui.button gpio=%i action=triple", iButtonPin);
+ 
+@@ -392,6 +443,10 @@ void tripleClick()
+     return;
+   #endif
+ 
++  #if defined(PD4CW_STICK) && defined(ENABLE_GPS_DISABLED) && !defined(ENABLE_RAK_GPS)
++    return;   // PD4CW LoRa Stick without GPS (nRF52840): track mode has no use there and costs reception (and it is saved)
++  #endif
++
+   bDisplayTrack=!bDisplayTrack;
+ 
+   if(bDisplayOff)
+@@ -458,6 +513,9 @@ void TBeamDuringLongPress();
+ 
+ void PressLong()
+ {
++  #if defined(PD4CW_STICK)
++  pd4cwBtnLed(0, true);
++  #endif
+   if(bDisplayCont)
+     mlog('D', "ui.button gpio=%i action=long_stop", iButtonPin);
+ 
 diff --git a/src/spectral_scan.cpp b/src/spectral_scan.cpp
 index 2aa99e7..aa48d56 100644
 --- a/src/spectral_scan.cpp
@@ -163,26 +331,3 @@ index f170583..f584170 100644
  
  #include "spectral_scan.h"
  #include "lora_setchip.h"
-diff --git a/src/commands/cmd_replies.cpp b/src/commands/cmd_replies.cpp
-index 2489aca..d7775ad 100644
---- a/src/commands/cmd_replies.cpp
-+++ b/src/commands/cmd_replies.cpp
-@@ -305,6 +305,18 @@ static void replyInfo(CmdCtx &ctx)
-         // BAT-04 (upstream #1073): third info register for live status, here the battery charge
-         // state. Only sent when known, so boards without a PMU keep their I/IS1 burst unchanged.
-         const BattChargeInfo bci = global_batt_charge;
-+        #if defined(PD4CW_STICK)
-+        // PD4CW LoRa Stick (no PMU): tell the app "no battery" when the battery detector says so, and "unknown"
-+        // otherwise, so a "No Battery" shown earlier disappears again when a cell is fitted (app: BatteryCharge.ts).
-+        if(bci.state == BCS_UNKNOWN)
-+        {
-+            JsonDocument idoc2;
-+            idoc2["TYP"] = "IS2";
-+            idoc2["CHG"] = battHardwarePresent() ? "unknown" : "no battery";
-+            sendBleJsonRegister(idoc2);
-+        }
-+        else
-+        #endif
-         if(bci.state != BCS_UNKNOWN)
-         {
-             JsonDocument idoc2;

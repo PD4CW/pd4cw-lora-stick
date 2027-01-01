@@ -1,5 +1,5 @@
 diff --git a/src/batt_function_old.cpp b/src/batt_function_old.cpp
-index 0f9fbee..6b6d6f4 100644
+index 0f9fbee..81a3b12 100644
 --- a/src/batt_function_old.cpp
 +++ b/src/batt_function_old.cpp
 @@ -454,6 +454,15 @@ static float battRawHeltecSwitched(void)
@@ -30,6 +30,133 @@ index 0f9fbee..6b6d6f4 100644
  }
  
  #elif defined(BOARD_HELTEC_T114)
+@@ -659,6 +672,19 @@ static batt_ema_t s_battEma;
+ static bool       s_battEmaInit = false;
+ static float      s_battMv = 0.0F;      // last filtered value returned by read_batt(), 0 = no reading
+ 
++#if defined(PD4CW_STICK)
++// PD4CW LoRa Stick: without a cell the battery node is the output of two chargers (TP4056 on the board + the
++// XIAO's own charger) without a load; it swings slowly (measured 4.07-4.92 V, ~800 mV over 10 s) and the 14 ms
++// window of BAT-03 does not see it (38-52 mV). A cell moves < 70 mV over the same span (measured, also with
++// 1 W TX, which is never sampled anyway). So the detector gets the spread of the last 10 raw samples (~10 s)
++// and MeshCom's own limit BATT_DETECT_MAX_WINDOW_SPREAD_MV (300 mV) decides.
++static float pd4cwRollingSpread(float mv)
++{
++    static float ring[10]; static uint8_t n = 0, pos = 0;
++    ring[pos] = mv; pos = (uint8_t)((pos + 1) % 10); if (n < 10) n++;
++    return battWindowSpread(ring, n);
++}
++#endif
+ static float battFilter(float rawMv, uint32_t now)
+ {
+ 	if (!s_battEmaInit)
+@@ -672,6 +698,9 @@ static float battFilter(float rawMv, uint32_t now)
+ #if defined(BATT_USE_DETECTOR)
+ 	// BAT-01/BAT-02: runtime "no battery" detection on the RAW sample (an EMA would smooth the
+ 	// floating-node signature away). max_batt is in mV (setMaxBatt(node_maxv*1000)).
++	#if defined(PD4CW_STICK)
++	if (s_battWindowSpreadMv == BATT_DETECT_SPREAD_NONE) { s_battWindowSpreadMv = pd4cwRollingSpread(rawMv); }
++	#endif
+ 	present = battDetectFeedSpread(rawMv, s_battWindowSpreadMv, max_batt*BATT_DETECT_MIN_BAND_FACTOR, max_batt*BATT_DETECT_MAX_BAND_FACTOR);
+ 	s_battWindowSpreadMv = BATT_DETECT_SPREAD_NONE;   // consumed: never reuse a stale window
+ #endif
+diff --git a/src/commands/cmd_radio.cpp b/src/commands/cmd_radio.cpp
+index 4e1e198..b435d58 100644
+--- a/src/commands/cmd_radio.cpp
++++ b/src/commands/cmd_radio.cpp
+@@ -1,6 +1,7 @@
+ // Console commands: radio parameters, country, hop limit, spectrum, --lora. Table and calling rules: cmd_table.h.
+ #include "cmd_common.h"
+ #include "esp32/pa_control.h"
++#include "country_profile.h"   // PD4CW_STICK: band check in --setctry
+ 
+ // Radio commands: write the chip now. Not during a send, the end of every send applies the settings.
+ static void applyRadioSettings(void)
+@@ -67,7 +68,7 @@ static CmdEnd cmdLoradebugOff(CmdCtx &ctx)
+     return CMD_DONE;
+ }
+ 
+-#if defined(SX126X_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
++#if defined(SX126X_V3) || defined(SX126x_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
+ static CmdEnd cmdSetboostedgainOn(CmdCtx &ctx)
+ {
+     bBOOSTEDGAIN = true;
+@@ -189,6 +190,31 @@ static CmdEnd cmdSetctry(CmdCtx &ctx)
+     // RF-EU-RETIRE-01: EU is retired, --setctry EU sets EU8.
+     iVar = countryCanonical(iVar);
+ 
++    #if defined(PD4CW_STICK)
++    // PD4CW LoRa Stick: the module covers one band (433 MHz modules: SX1268; 868/915 modules: SX1262). A country of the
++    // other band (for example "868" on a 433 MHz stick) would leave the node deaf to the mesh: refuse it.
++    bool pd4cwBandOk = true;
++    float pd4cwFreq = 0;
++    {
++        CountryProfile pc;
++        if(getCountry(iVar) != "none" && countryProfile(iVar, pc))
++        {
++            pd4cwFreq = radioFreqStoredToMhz(pc.freq, radioUnitsIndexed());
++            #if defined(RADIO_SX1268) || defined(BOARD_PD4CW_NRF)
++            pd4cwBandOk = (pd4cwFreq > 400.0f && pd4cwFreq < 520.0f);
++            #else
++            pd4cwBandOk = (pd4cwFreq > 800.0f && pd4cwFreq < 1000.0f);
++            #endif
++        }
++    }
++    if(!pd4cwBandOk)
++    {
++        cmdRefuse("Country %s (%.3f MHz) does not fit the radio module of this stick\n", getCountry(iVar).c_str(), pd4cwFreq);
++        if(ctx.ble)
++            ctx.wantInfo = true;
++    }
++    else
++    #endif
+     if(getCountry(iVar) == "none")
+     {
+         cmdRefuse("Country not allowed <%i>\n", iVar);
+@@ -275,6 +301,11 @@ static CmdEnd cmdTxpower(CmdCtx &ctx)
+     if(iVar < TX_POWER_MIN || iVar > TX_POWER_MAX)
+     {
+         cmdRefuse("txpower %i dBm not between %i and max %i dBm\n", iVar, TX_POWER_MIN, TX_POWER_MAX);
++        #if defined(PD4CW_STICK)
++        // The app drops refusal texts; send the node settings so its slider shows the real (unchanged) power again.
++        if(ctx.ble)
++            sendNodeSetting();
++        #endif
+     }
+     #if TX_POWER_MAX == TX_POWER_SX127X_MAX
+     else
+@@ -659,7 +690,7 @@ extern const CmdRow CMD_ROWS_RADIO[] = {
+     {"spectrum", cmdSpectrum},
+     {"loradebug on", cmdLoradebugOn},
+     {"loradebug off", cmdLoradebugOff},
+-#if defined(SX126X_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
++#if defined(SX126X_V3) || defined(SX126x_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)   // SX126x_V3: E22 S3 boards spell it with a small x
+     {"setboostedgain on", cmdSetboostedgainOn},
+     {"setboostedgain off", cmdSetboostedgainOff},
+ #endif
+diff --git a/src/commands/cmd_replies.cpp b/src/commands/cmd_replies.cpp
+index 2489aca..d7775ad 100644
+--- a/src/commands/cmd_replies.cpp
++++ b/src/commands/cmd_replies.cpp
+@@ -305,6 +305,18 @@ static void replyInfo(CmdCtx &ctx)
+         // BAT-04 (upstream #1073): third info register for live status, here the battery charge
+         // state. Only sent when known, so boards without a PMU keep their I/IS1 burst unchanged.
+         const BattChargeInfo bci = global_batt_charge;
++        #if defined(PD4CW_STICK)
++        // PD4CW LoRa Stick (no PMU): tell the app "no battery" when the battery detector says so, and "unknown"
++        // otherwise, so a "No Battery" shown earlier disappears again when a cell is fitted (app: BatteryCharge.ts).
++        if(bci.state == BCS_UNKNOWN)
++        {
++            JsonDocument idoc2;
++            idoc2["TYP"] = "IS2";
++            idoc2["CHG"] = battHardwarePresent() ? "unknown" : "no battery";
++            sendBleJsonRegister(idoc2);
++        }
++        else
++        #endif
+         if(bci.state != BCS_UNKNOWN)
+         {
+             JsonDocument idoc2;
 diff --git a/src/loop_functions.cpp b/src/loop_functions.cpp
 index 378eae6..b55dd00 100644
 --- a/src/loop_functions.cpp
@@ -183,10 +310,21 @@ index b5eb53f..7fdc470 100644
  	ble_dis.setManufacturer("FakeTec");
  
 diff --git a/src/nrf52/nrf52_main.cpp b/src/nrf52/nrf52_main.cpp
-index d91bcb2..790bfa0 100644
+index d91bcb2..a4f1320 100644
 --- a/src/nrf52/nrf52_main.cpp
 +++ b/src/nrf52/nrf52_main.cpp
-@@ -1130,7 +1130,7 @@ void nrf52setup()
+@@ -977,7 +977,9 @@ void nrf52setup()
+     {
+         //gps init
+         #if defined(ENABLE_RAK_GPS)
+-        #if defined(BOARD_FAKETEC_V4)
++        #if defined(BOARD_PD4CW_NRF)
++        // PD4CW LoRa Stick GPS version: the GPS hangs on 3V3, no enable pin to pulse
++        #elif defined(BOARD_FAKETEC_V4)
+         pinMode(GPS_EN_PIN, OUTPUT);
+         digitalWrite(GPS_EN_PIN, 0);
+         delay(1000);
+@@ -1130,7 +1132,7 @@ void nrf52setup()
  #endif
  
      // I2C init
@@ -195,7 +333,7 @@ index d91bcb2..790bfa0 100644
          Wire.setPins(PIN_WIRE_SDA, PIN_WIRE_SCL);
          Wire.begin();
      #elif not defined(USE_HELTEC_T114)
-@@ -1681,6 +1681,25 @@ void loraWebWaitService(void)
+@@ -1681,6 +1683,25 @@ void loraWebWaitService(void)
  }
  #endif
  
@@ -221,12 +359,13 @@ index d91bcb2..790bfa0 100644
  void nrf52loop()
  {
      INSTR_LOOPTICK();
-@@ -1692,6 +1711,9 @@ void nrf52loop()
+@@ -1692,6 +1713,10 @@ void nrf52loop()
      remoteLedTick();   // RM "led flash" pattern (LED-07)
      #endif
      boardLedTick();    // --board led heartbeat; no-op without BOARD_LED
 +    #if defined(BOARD_PD4CW_NRF)
 +    pd4cwIdlePulse();  // soft blue pulse every 10 s while no phone is connected and the board LED is off
++    { extern void pd4cwBtnLedTick(void); pd4cwBtnLedTick(); }   // button press confirmation (onebutton_functions.cpp)
 +    #endif
  
      // BP-01/BP-04: close a back-pressure episode with QRV once the TX ring
@@ -246,6 +385,105 @@ index a5de75a..2847c58 100644
      #elif defined(BOARD_FAKETEC_V4)
      digitalWrite(LED_GREEN, !LED_STATE_ON);
      digitalWrite(GPS_EN_PIN, LOW);
+diff --git a/src/onebutton_functions.cpp b/src/onebutton_functions.cpp
+index 02a61e4..d4cc21d 100644
+--- a/src/onebutton_functions.cpp
++++ b/src/onebutton_functions.cpp
+@@ -45,8 +45,53 @@ extern bool wpArrived;     // loop_functions.cpp: a message arrived since the la
+ extern bool wpLiveNewest;   // loop_functions.cpp: the panel shows the newest message of an arrival no click has stepped from
+ #endif
+ 
++#if defined(PD4CW_STICK)
++// PD4CW LoRa Stick: confirm a button press on the XIAO LED: 1, 2 or 3 short flashes, or 2 s on for a long press.
++// nRF52840: the green LED of the RGB LED, soft (PWM, active low), apart from the blue idle pulse. ESP32-S3: the
++// user LED (BOARD_LED, GPIO21). Non-blocking (pd4cwBtnLedTick() from the main loop); does nothing while the app's
++// board LED is switched on, so the two never mix.
++static uint8_t  s_pdBtnFlashes = 0;   // flashes still to show (each on + off)
++static bool     s_pdBtnLong = false;
++static bool     s_pdBtnLit = false;
++static uint32_t s_pdBtnT0 = 0;
++extern int boardLedModeGet(void);
++static void pd4cwBtnLedWrite(bool lit)
++{
++    s_pdBtnLit = lit;
++    #if defined(BOARD_PD4CW_NRF)
++    analogWrite(LED_GREEN, lit ? 128 : 255);   // active low: 255 = dark, 128 = about 50 %
++    #elif defined(BOARD_LED)
++    pinMode(BOARD_LED, OUTPUT);
++    digitalWrite(BOARD_LED, lit ? (BOARD_LED_ACTIVE_LOW ? LOW : HIGH) : (BOARD_LED_ACTIVE_LOW ? HIGH : LOW));
++    #endif
++}
++static void pd4cwBtnLed(uint8_t flashes, bool longOn)
++{
++    if (boardLedModeGet() != 0) return;   // the board LED is in use
++    s_pdBtnFlashes = flashes;
++    s_pdBtnLong = longOn;
++    s_pdBtnT0 = millis();
++    pd4cwBtnLedWrite(true);
++}
++void pd4cwBtnLedTick(void)
++{
++    if (!s_pdBtnLit && s_pdBtnFlashes == 0) return;
++    const uint32_t el = millis() - s_pdBtnT0;
++    if (s_pdBtnLong)
++    {
++        if (el >= 2000) { pd4cwBtnLedWrite(false); s_pdBtnLong = false; s_pdBtnFlashes = 0; }
++        return;
++    }
++    if (s_pdBtnLit && el >= 120) { pd4cwBtnLedWrite(false); s_pdBtnT0 = millis(); if (s_pdBtnFlashes > 0) s_pdBtnFlashes--; }
++    else if (!s_pdBtnLit && s_pdBtnFlashes > 0 && el >= 250) { pd4cwBtnLedWrite(true); s_pdBtnT0 = millis(); }
++}
++#endif
++
+ void singleClick()
+ {
++  #if defined(PD4CW_STICK)
++  pd4cwBtnLed(1, false);
++  #endif
+   if(beepAlarmClear()) return;   // NOTIFY-01: the click that ends a beeper alarm does nothing else
+ 
+   if(bDisplayCont)
+@@ -355,6 +400,9 @@ void singleClick()
+ 
+ void doubleClick()
+ {
++  #if defined(PD4CW_STICK)
++  pd4cwBtnLed(2, false);
++  #endif
+ 
+   if(bDisplayCont)
+     mlog('D', "ui.button gpio=%i action=double", iButtonPin);
+@@ -385,6 +433,9 @@ void doubleClick()
+ 
+ void tripleClick()
+ {
++  #if defined(PD4CW_STICK)
++  pd4cwBtnLed(3, false);
++  #endif
+   if(bDisplayCont)
+     mlog('D', "ui.button gpio=%i action=triple", iButtonPin);
+ 
+@@ -392,6 +443,10 @@ void tripleClick()
+     return;
+   #endif
+ 
++  #if defined(PD4CW_STICK) && defined(ENABLE_GPS_DISABLED) && !defined(ENABLE_RAK_GPS)
++    return;   // PD4CW LoRa Stick without GPS (nRF52840): track mode has no use there and costs reception (and it is saved)
++  #endif
++
+   bDisplayTrack=!bDisplayTrack;
+ 
+   if(bDisplayOff)
+@@ -458,6 +513,9 @@ void TBeamDuringLongPress();
+ 
+ void PressLong()
+ {
++  #if defined(PD4CW_STICK)
++  pd4cwBtnLed(0, true);
++  #endif
+   if(bDisplayCont)
+     mlog('D', "ui.button gpio=%i action=long_stop", iButtonPin);
+ 
 diff --git a/src/pin_board.cpp b/src/pin_board.cpp
 index 5806030..176e37e 100644
 --- a/src/pin_board.cpp
@@ -272,100 +510,3 @@ index 5806030..176e37e 100644
  static_assert((kHardMask & ((1ULL << 37) | (1ULL << 38) | (1ULL << 42) | (1ULL << 43) | (1ULL << 44) | (1ULL << 45) | (1ULL << 46) | (1ULL << 47))) ==
                    ((1ULL << 37) | (1ULL << 38) | (1ULL << 42) | (1ULL << 43) | (1ULL << 44) | (1ULL << 45) | (1ULL << 46) | (1ULL << 47)),
                "RAK4631: SX1262 pins (37, 38, 42-47) are not reserved HARD");
-diff --git a/src/commands/cmd_radio.cpp b/src/commands/cmd_radio.cpp
-index 4e1e198..b435d58 100644
---- a/src/commands/cmd_radio.cpp
-+++ b/src/commands/cmd_radio.cpp
-@@ -1,6 +1,7 @@
- // Console commands: radio parameters, country, hop limit, spectrum, --lora. Table and calling rules: cmd_table.h.
- #include "cmd_common.h"
- #include "esp32/pa_control.h"
-+#include "country_profile.h"   // PD4CW_STICK: band check in --setctry
- 
- // Radio commands: write the chip now. Not during a send, the end of every send applies the settings.
- static void applyRadioSettings(void)
-@@ -67,7 +68,7 @@ static CmdEnd cmdLoradebugOff(CmdCtx &ctx)
-     return CMD_DONE;
- }
- 
--#if defined(SX126X_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
-+#if defined(SX126X_V3) || defined(SX126x_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
- static CmdEnd cmdSetboostedgainOn(CmdCtx &ctx)
- {
-     bBOOSTEDGAIN = true;
-@@ -189,6 +190,31 @@ static CmdEnd cmdSetctry(CmdCtx &ctx)
-     // RF-EU-RETIRE-01: EU is retired, --setctry EU sets EU8.
-     iVar = countryCanonical(iVar);
- 
-+    #if defined(PD4CW_STICK)
-+    // PD4CW LoRa Stick: the module covers one band (433 MHz modules: SX1268; 868/915 modules: SX1262). A country of the
-+    // other band (for example "868" on a 433 MHz stick) would leave the node deaf to the mesh: refuse it.
-+    bool pd4cwBandOk = true;
-+    float pd4cwFreq = 0;
-+    {
-+        CountryProfile pc;
-+        if(getCountry(iVar) != "none" && countryProfile(iVar, pc))
-+        {
-+            pd4cwFreq = radioFreqStoredToMhz(pc.freq, radioUnitsIndexed());
-+            #if defined(RADIO_SX1268) || defined(BOARD_PD4CW_NRF)
-+            pd4cwBandOk = (pd4cwFreq > 400.0f && pd4cwFreq < 520.0f);
-+            #else
-+            pd4cwBandOk = (pd4cwFreq > 800.0f && pd4cwFreq < 1000.0f);
-+            #endif
-+        }
-+    }
-+    if(!pd4cwBandOk)
-+    {
-+        cmdRefuse("Country %s (%.3f MHz) does not fit the radio module of this stick\n", getCountry(iVar).c_str(), pd4cwFreq);
-+        if(ctx.ble)
-+            ctx.wantInfo = true;
-+    }
-+    else
-+    #endif
-     if(getCountry(iVar) == "none")
-     {
-         cmdRefuse("Country not allowed <%i>\n", iVar);
-@@ -275,6 +301,11 @@ static CmdEnd cmdTxpower(CmdCtx &ctx)
-     if(iVar < TX_POWER_MIN || iVar > TX_POWER_MAX)
-     {
-         cmdRefuse("txpower %i dBm not between %i and max %i dBm\n", iVar, TX_POWER_MIN, TX_POWER_MAX);
-+        #if defined(PD4CW_STICK)
-+        // The app drops refusal texts; send the node settings so its slider shows the real (unchanged) power again.
-+        if(ctx.ble)
-+            sendNodeSetting();
-+        #endif
-     }
-     #if TX_POWER_MAX == TX_POWER_SX127X_MAX
-     else
-@@ -659,7 +690,7 @@ extern const CmdRow CMD_ROWS_RADIO[] = {
-     {"spectrum", cmdSpectrum},
-     {"loradebug on", cmdLoradebugOn},
-     {"loradebug off", cmdLoradebugOff},
--#if defined(SX126X_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)
-+#if defined(SX126X_V3) || defined(SX126x_V3) || defined(SX1262_E290) || defined(SX1262X) || defined(SX126X) || defined(SX1262_V3) || defined(USING_SX1262) || defined(BOARD_RAK4630)   // SX126x_V3: E22 S3 boards spell it with a small x
-     {"setboostedgain on", cmdSetboostedgainOn},
-     {"setboostedgain off", cmdSetboostedgainOff},
- #endif
-diff --git a/src/commands/cmd_replies.cpp b/src/commands/cmd_replies.cpp
-index 2489aca..d7775ad 100644
---- a/src/commands/cmd_replies.cpp
-+++ b/src/commands/cmd_replies.cpp
-@@ -305,6 +305,18 @@ static void replyInfo(CmdCtx &ctx)
-         // BAT-04 (upstream #1073): third info register for live status, here the battery charge
-         // state. Only sent when known, so boards without a PMU keep their I/IS1 burst unchanged.
-         const BattChargeInfo bci = global_batt_charge;
-+        #if defined(PD4CW_STICK)
-+        // PD4CW LoRa Stick (no PMU): tell the app "no battery" when the battery detector says so, and "unknown"
-+        // otherwise, so a "No Battery" shown earlier disappears again when a cell is fitted (app: BatteryCharge.ts).
-+        if(bci.state == BCS_UNKNOWN)
-+        {
-+            JsonDocument idoc2;
-+            idoc2["TYP"] = "IS2";
-+            idoc2["CHG"] = battHardwarePresent() ? "unknown" : "no battery";
-+            sendBleJsonRegister(idoc2);
-+        }
-+        else
-+        #endif
-         if(bci.state != BCS_UNKNOWN)
-         {
-             JsonDocument idoc2;

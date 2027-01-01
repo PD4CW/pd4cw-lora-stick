@@ -64,8 +64,16 @@ static const uint8_t MISO = PIN_SPI_MISO;
 static const uint8_t SCK  = PIN_SPI_SCK;
 
 #define WIRE_INTERFACES_COUNT 1
+#if defined(PD4CW_NRF_GPS)
+// GPS version: D6/D7 (J3/J4) carry the GPS serial port (Serial1). I2C is parked on two nRF pins that the XIAO
+// does not connect (P1.03/P1.04, Seeed schematic v1.1): every I2C user (display, sensors, I2C scan) finds an
+// empty bus (internal pull-ups, address NACK) and never takes D6/D7.
+#define PIN_WIRE_SDA (35)   // P1.03, not connected
+#define PIN_WIRE_SCL (36)   // P1.04, not connected
+#else
 #define PIN_WIRE_SDA (43)   // D6 = P1.11
 #define PIN_WIRE_SCL (44)   // D7 = P1.12
+#endif
 
 #define BUTTON_PIN (2)      // D0 = P0.02
 
