@@ -67,10 +67,10 @@ index 815a34d..946e5f8 100644
          printhelp("--setboostedgain on/off boosted RX gain\n");
          #endif
 diff --git a/src/commands/cmd_manage.cpp b/src/commands/cmd_manage.cpp
-index a8c43ea..c5716d9 100644
+index a8c43ea..e358150 100644
 --- a/src/commands/cmd_manage.cpp
 +++ b/src/commands/cmd_manage.cpp
-@@ -257,10 +257,219 @@ static __attribute__((noinline)) bool auSchedCommand(const char *arg)
+@@ -257,10 +257,146 @@ static __attribute__((noinline)) bool auSchedCommand(const char *arg)
  #endif
  
  #if defined(ESP32)
@@ -84,7 +84,7 @@ index a8c43ea..c5716d9 100644
 +// (see pd4cwBgStage) is installed at once; otherwise the stick checks its GitHub releases (Wi-Fi) and downloads
 +// and verifies the image for this very build first. The result goes to NVS "pd4cw" res = install / latest /
 +// fail / nowifi, then the stick restarts into its Safeboot. "install": Safeboot installs right away and its page
-+// shows the progress; the new firmware then shows "Updated" on its web address for 3 minutes (pd4cwDoneTick).
++// shows the progress; the new firmware then shows "Updated" on its web address for 3 minutes (esp32/pd4cw_web.cpp).
 +// Otherwise the page says Up to date / No internet / Update failed and the stick returns to the app by itself.
 +// Bluetooth stays up until the restart.
 +static uint8_t  s_pdOta = 0;        // 0 idle, 1 checking, 2 downloading
@@ -104,7 +104,8 @@ index a8c43ea..c5716d9 100644
 +    pd4cwOtaToSafeboot("install", true);
 +    fwNetUnmarkHandover();   // only reached when the reboot did not happen
 +}
-+static void pd4cwOtaStart(void)
++bool pd4cwOtaBusy(void) { return s_pdOta != 0; }   // pd4cw_web.cpp: "Preparing update" page
++void pd4cwOtaStart(void)   // also called by the stick's own update page (pd4cw_web.cpp)
 +{
 +    if(s_pdOta != 0) return;
 +    // an update staged in the background (valid, for this env, newer than the running one): straight to the page
@@ -139,80 +140,6 @@ index a8c43ea..c5716d9 100644
 +    snprintf(s_tried, sizeof(s_tried), "%s", st.availTag);
 +    bool ok = fwNetStart(FWJ_DOWNLOAD, 0);
 +    Serial.printf("[AU];bg-stage;%s;%s\n", st.availTag, ok ? "start" : "refused");
-+}
-+// "Updated" page: Safeboot leaves NVS "pd4cw"/"done" = tag after a successful install. For the first 3 minutes
-+// after that boot every request to the stick's address gets this small page instead of the web interface, so
-+// whoever followed the app's "open the browser" hint sees the result. With the web server on, web_functions.cpp
-+// asks pd4cwDonePage(); with it off, a small server of its own answers on port 80 for those 3 minutes.
-+static char s_pdDone[24] = "";
-+static bool s_pdDoneRead = false;
-+static WiFiServer s_pdDoneSrv(80);
-+static bool s_pdDoneSrvOn = false;
-+static bool pd4cwDoneActive(void)
-+{
-+    if(!s_pdDoneRead)
-+    {
-+        s_pdDoneRead = true;
-+        Preferences pp;
-+        if(pp.begin("pd4cw", false))
-+        {
-+            pp.getString("done", s_pdDone, sizeof(s_pdDone));
-+            if(pp.isKey("done")) pp.remove("done");
-+            pp.end();
-+        }
-+    }
-+    return s_pdDone[0] != '\0' && millis() < 180000UL;
-+}
-+static void pd4cwDoneSend(WiFiClient &c, bool prep)
-+{
-+    uint32_t t0 = millis(); int nl = 0;   // read the request (up to the empty line), so the close is clean
-+    while(millis() - t0 < 800 && c.connected())
-+    {
-+        if(!c.available()) { delay(2); continue; }
-+        char ch = c.read();
-+        if(ch == '\n') { if(++nl >= 2) break; } else if(ch != '\r') nl = 0;
-+    }
-+    c.print(F("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
-+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-+        "<link rel=\"icon\" href=\"data:,\"><title>Update</title><style>body{margin:0;background:#14171c;color:#e8ebef;"
-+        "font:16px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}"
-+        "main{width:100%;max-width:420px;padding:28px 18px;flex:1}.b{color:#8e98a4;font-size:13px;letter-spacing:.06em;text-transform:uppercase;text-align:center}"
-+        ".c{font-size:30px;font-weight:700;margin:4px 0 22px;text-align:center}.k{background:#1c2128;border:1px solid #2c333d;border-radius:14px;padding:24px 20px;text-align:center}"
-+        ".i{width:54px;height:54px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:28px;background:rgba(46,154,95,.15);color:#2e9a5f}"
-+        ".g{font-size:22px;font-weight:650;margin:0 0 6px}.v{color:#8e98a4;font-size:15px;margin:0}.v b{color:#e8ebef}"
-+        "footer{color:#8e98a4;font-size:12px;padding:0 0 18px}footer a{color:#8e98a4}</style></head><body><main><div class=\"b\">PD4CW LoRa Stick</div><div class=\"c\">"));
-+    c.print(meshcom_settings.node_call);
-+    if(prep)   // check / download running: wait here, continue to the Safeboot page (JSON) once it answers
-+        c.print(F("</div><div class=\"k\"><p class=\"g\">Preparing update&hellip;</p><p class=\"v\">This takes about half a minute.<br>Keep this page open.</p></div></main>"
-+            "<script>setInterval(function(){fetch('/pd4cw/info',{cache:'no-store'}).then(function(r){return r.json()}).then(function(){location.replace('/')}).catch(function(){})},2000)</script>"));
-+    else
-+    {
-+        c.print(F("</div><div class=\"k\"><div class=\"i\">&#10003;</div><p class=\"g\">Updated</p><p class=\"v\"><b>"));
-+        c.print(s_pdDone);
-+        c.print(F("</b><br>Reconnect in the app.</p></div></main>"));
-+    }
-+    c.print(F("<footer><a href=\"https://github.com/PD4CW/pd4cw-lora-stick\">github.com/PD4CW/pd4cw-lora-stick</a></footer></body></html>"));
-+    c.flush();
-+    delay(5);
-+}
-+bool pd4cwDonePage(WiFiClient &c)   // web_functions.cpp, before the normal web interface
-+{
-+    bool prep = s_pdOta != 0;
-+    if(!prep && !pd4cwDoneActive()) return false;
-+    pd4cwDoneSend(c, prep);
-+    return true;
-+}
-+static void pd4cwDoneTick(void)
-+{
-+    static uint32_t s_t = 0;
-+    if(millis() - s_t < 50) return;
-+    s_t = millis();
-+    bool want = !bWEBSERVER && hasIPaddress && WiFi.status() == WL_CONNECTED && (s_pdOta != 0 || pd4cwDoneActive());
-+    if(want && !s_pdDoneSrvOn) { s_pdDoneSrv.begin(); s_pdDoneSrvOn = true; }
-+    else if(!want && s_pdDoneSrvOn) { s_pdDoneSrv.stop(); s_pdDoneSrvOn = false; }
-+    if(!s_pdDoneSrvOn) return;
-+    WiFiClient c = s_pdDoneSrv.available();
-+    if(c) { pd4cwDoneSend(c, s_pdOta != 0); c.stop(); }
 +}
 +// One message to the app per new version, once it is staged: "Firmware vX is ready. Install: ...". Sent when
 +// the phone is (or next gets) connected; NVS "pd4cw"/"noted" keeps the tag, so it never repeats after a restart.
@@ -250,7 +177,7 @@ index a8c43ea..c5716d9 100644
 +}
 +void pd4cwOtaTick(void)
 +{
-+    pd4cwDoneTick();
++    { extern void pd4cwWebTick(void); pd4cwWebTick(); }   // own update page, mDNS, Updated page (pd4cw_web.cpp)
 +    pd4cwReadyNote();
 +    if(s_pdOta == 0) { pd4cwBgStage(); return; }
 +    FwNetStatus st; fwNetGetStatus(st);
@@ -482,6 +409,259 @@ index 3d17dee..4a89d10 100644
  #elif defined(BOARD_E22_S3)
  #define LP_RADIO_RX_IRQ_PIN E22_DIO1
  #define LP_RADIO_HELD_PINS  E22_NSS, E22_NRST, E22_RXEN, E22_TXEN   // RXEN low in receive = a deaf node
+diff --git a/src/esp32/pd4cw_web.cpp b/src/esp32/pd4cw_web.cpp
+new file mode 100644
+index 0000000..7200cb9
+--- /dev/null
++++ b/src/esp32/pd4cw_web.cpp
+@@ -0,0 +1,247 @@
++// PD4CW LoRa Stick (ESP32-S3): the stick's own update page over Wi-Fi, no app and no Bluetooth needed.
++//
++//   http://pd4cw.local/pd4cw   (or http://<call>.local/pd4cw, or the IP)
++//   - this stick: call, module, version, "Update vX available [Install]" / "Up to date [Check now]"
++//   - the other PD4CW sticks in the network (mDNS service _pd4cw._tcp), each a link to its own page
++//   - Install = the same flow as the app's OTA button (pd4cwOtaStart in commands/cmd_manage.cpp)
++//   - while the update is prepared: "Preparing update..." (any address); for 3 min after an update: "Updated"
++//
++// Served by the MeshCom web server when it is on (web_functions.cpp calls pd4cwWebRequest), otherwise by a small
++// server of its own on port 80 while Wi-Fi is up. mDNS: MeshCom (AppLink) already announces <call>.local whenever the
++// node has a network (also with the web server off, measured 2 Jan 2027); this file adds the service _pd4cw._tcp and
++// the shared host name pd4cw.local, so the install page can link to http://pd4cw.local/pd4cw without asking anything.
++#if defined(ESP32) && defined(PD4CW_STICK)
++
++#include <Arduino.h>
++#include <WiFi.h>
++#include <Preferences.h>
++#include <mdns.h>
++#include "configuration.h"
++#include "loop_functions_extern.h"
++#include "meshcom_settings.h"
++#include "esp32/fw_update_net.h"
++
++#ifndef MC_ENV_NAME
++#define MC_ENV_NAME ""
++#endif
++#ifndef MC_BUILD_TAG
++#define MC_BUILD_TAG ""
++#endif
++
++extern bool hasIPaddress;
++bool pd4cwOtaBusy(void);
++void pd4cwOtaStart(void);
++
++static const char *runningTag(void) { return MC_BUILD_TAG[0] ? MC_BUILD_TAG : "4.42a"; }
++
++// ---- "Updated" window: Safeboot leaves NVS pd4cw/done = tag after a successful install ----
++static char s_done[24] = "";
++static bool s_doneRead = false;
++static bool doneActive(void)
++{
++    if (!s_doneRead)
++    {
++        s_doneRead = true;
++        Preferences pp;
++        if (pp.begin("pd4cw", false))
++        {
++            pp.getString("done", s_done, sizeof(s_done));
++            if (pp.isKey("done")) pp.remove("done");
++            pp.end();
++        }
++    }
++    return s_done[0] != '\0' && millis() < 180000UL;
++}
++
++// ---- small helpers ----
++static void sendHead(WiFiClient &c, const char *type, const char *extra = "")
++{
++    c.printf("HTTP/1.1 200 OK\r\nContent-Type: %s\r\nCache-Control: no-store\r\nConnection: close\r\n%s\r\n", type, extra);
++}
++
++static const char STYLE[] PROGMEM =
++    "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
++    "<link rel=\"icon\" href=\"data:,\"><title>Update</title><style>*{box-sizing:border-box}"
++    "body{margin:0;background:#14171c;color:#e8ebef;font:16px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}"
++    "main{width:100%;max-width:420px;padding:28px 18px;flex:1}.b{color:#8e98a4;font-size:13px;letter-spacing:.06em;text-transform:uppercase;text-align:center}"
++    ".c{font-size:30px;font-weight:700;margin:4px 0 2px;text-align:center}.h{color:#8e98a4;font-size:14px;text-align:center;margin-bottom:20px}"
++    ".k{background:#1c2128;border:1px solid #2c333d;border-radius:14px;padding:22px 20px;text-align:center}"
++    ".i{width:54px;height:54px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:28px;background:rgba(46,154,95,.15);color:#2e9a5f}"
++    ".g{font-size:22px;font-weight:650;margin:0 0 6px}.v{color:#8e98a4;font-size:15px;margin:0 0 18px}.v b{color:#e8ebef}"
++    "button{font:inherit;border:0;border-radius:10px;cursor:pointer;width:100%;padding:14px;background:#1f6f43;color:#fff;font-weight:600;font-size:17px}"
++    "button.s{background:transparent;color:#8e98a4;font-weight:400;font-size:15px;margin-top:8px}"
++    ".l{margin-top:22px}.l a{display:block;color:#e8ebef;text-decoration:none;border-top:1px solid #2c333d;padding:10px 2px}.l small{color:#8e98a4}"
++    "footer{color:#8e98a4;font-size:12px;padding:0 0 18px}footer a{color:#8e98a4}</style></head><body><main><div class=\"b\">PD4CW LoRa Stick</div>";
++static const char FOOT[] PROGMEM = "</main><footer><a href=\"https://github.com/PD4CW/pd4cw-lora-stick\">github.com/PD4CW/pd4cw-lora-stick</a></footer></body></html>";
++
++// "Preparing update..." (check / download running) or "Updated" (first page view within 3 min after an update)
++static void sendStatusPage(WiFiClient &c, bool prep)
++{
++    sendHead(c, "text/html; charset=utf-8");
++    c.print(FPSTR(STYLE));
++    c.printf("<div class=\"c\">%s</div><div class=\"h\">&nbsp;</div>", meshcom_settings.node_call);
++    if (prep)   // continue to the Safeboot page once it answers (only Safeboot serves /pd4cw/info as JSON)
++        c.print(F("<div class=\"k\"><p class=\"g\">Preparing update&hellip;</p><p class=\"v\">About half a minute. Keep this page open.</p></div>"
++                  "<script>setInterval(function(){fetch('/pd4cw/info',{cache:'no-store'}).then(function(r){return r.json()}).then(function(){location.replace('/')}).catch(function(){})},2000)</script>"));
++    else
++        c.printf("<div class=\"k\"><div class=\"i\">&#10003;</div><p class=\"g\">Updated</p><p class=\"v\"><b>%s</b><br>Reconnect in the app.</p></div>", s_done);
++    c.print(FPSTR(FOOT));
++}
++
++// the stick's update page: everything comes from /pd4cw/stick and /pd4cw/list
++static void sendUpdatePage(WiFiClient &c)
++{
++    sendHead(c, "text/html; charset=utf-8");
++    c.print(FPSTR(STYLE));
++    c.print(F("<div class=\"c\" id=\"call\">&nbsp;</div><div class=\"h\" id=\"hw\"></div>"
++              "<div class=\"k\"><p class=\"g\" id=\"t\">&hellip;</p><p class=\"v\" id=\"s\"></p>"
++              "<button id=\"b\" hidden></button><button class=\"s\" id=\"c2\" hidden>Check now</button></div>"
++              "<div class=\"l\" id=\"l\"></div>"
++              "<script>"
++              "var $=function(i){return document.getElementById(i)},poll=null;"
++              "function hw(e){var m=e.match(/E22P?-?\\d+M\\d+S/);return 'XIAO ESP32-S3'+(m?' \\u00b7 '+m[0].replace(/^(E22P?)-?/,'$1-'):'')}"
++              "function show(j){$('call').textContent=j.call;$('hw').textContent=hw(j.env);document.title=j.call+' \\u00b7 Update';"
++              "var b=$('b'),c=$('c2');b.hidden=true;c.hidden=true;"
++              "if(j.busy){$('t').textContent=j.avail?'Downloading update\\u2026':'Checking\\u2026';$('s').innerHTML='<b>'+j.tag+'</b>';return}"
++              "if(j.staged||j.newer){$('t').textContent='Update available';$('s').innerHTML='<b>'+(j.staged||j.avail)+'</b> \\u00b7 now '+j.tag;b.textContent='Install';b.hidden=false;b.onclick=inst;return}"
++              "$('t').textContent=j.checked?'Up to date':'Version';$('s').innerHTML='<b>'+j.tag+'</b>';c.hidden=false;c.onclick=chk}"
++              "function load(){fetch('/pd4cw/stick',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){show(j);if(j.busy&&!poll)poll=setInterval(load,2000);if(!j.busy&&poll){clearInterval(poll);poll=null}}).catch(function(){})}"
++              "function inst(){$('b').disabled=true;fetch('/pd4cw/install',{cache:'no-store'}).then(function(){setTimeout(function(){location.reload()},800)})}"
++              "function chk(){fetch('/pd4cw/check',{cache:'no-store'}).then(function(){setTimeout(load,500);if(!poll)poll=setInterval(load,2000)})}"
++              "function list(){fetch('/pd4cw/list',{cache:'no-store'}).then(function(r){return r.json()}).then(function(a){var h='';a.forEach(function(x){if(x.ip!==location.hostname)h+='<a href=\"http://'+x.ip+'/pd4cw\">'+x.call+' <small>'+hw(x.env).replace('XIAO ESP32-S3 \\u00b7 ','')+' \\u00b7 '+x.tag+'</small></a>'});"
++              "$('l').innerHTML=h?'<small>Other sticks in this network</small>'+h:''}).catch(function(){})}"
++              "load();list();"
++              "</script>"));
++    c.print(FPSTR(FOOT));
++}
++
++static void sendStickJson(WiFiClient &c)
++{
++    FwNetStatus st; fwNetGetStatus(st);
++    const bool newer = st.availNewer && st.installable && st.availTag[0];
++    sendHead(c, "application/json");
++    c.printf("{\"call\":\"%s\",\"env\":\"%s\",\"tag\":\"%s\",\"avail\":\"%s\",\"newer\":%s,\"staged\":\"%s\",\"checked\":%s,\"busy\":%s}",
++             meshcom_settings.node_call, MC_ENV_NAME, runningTag(), st.availTag, newer ? "true" : "false",
++             st.staged ? st.stagedTag : "", (st.lastCheckEpoch || st.availTag[0]) ? "true" : "false",
++             (st.state == FWS_BUSY) ? "true" : "false");
++}
++
++static void sendListJson(WiFiClient &c)
++{
++    sendHead(c, "application/json");
++    c.print('[');
++    mdns_result_t *res = NULL;
++    if (mdns_query_ptr("_pd4cw", "_tcp", 1500, 16, &res) == ESP_OK)
++    {
++        bool first = true;
++        for (mdns_result_t *r = res; r; r = r->next)
++        {
++            if (!r->addr || r->addr->addr.type != ESP_IPADDR_TYPE_V4) continue;
++            const char *call = "", *env = "", *tag = "";
++            for (size_t i = 0; i < r->txt_count; i++)
++            {
++                if (!r->txt[i].key || !r->txt[i].value) continue;
++                if (!strcmp(r->txt[i].key, "call")) call = r->txt[i].value;
++                else if (!strcmp(r->txt[i].key, "env")) env = r->txt[i].value;
++                else if (!strcmp(r->txt[i].key, "tag")) tag = r->txt[i].value;
++            }
++            c.printf("%s{\"call\":\"%s\",\"ip\":\"" IPSTR "\",\"env\":\"%s\",\"tag\":\"%s\"}", first ? "" : ",", call,
++                     IP2STR(&r->addr->addr.u_addr.ip4), env, tag);
++            first = false;
++        }
++        mdns_query_results_free(res);
++    }
++    c.print(']');
++}
++
++// One request. own = our small server (web server off): then "/" is the update page and other paths redirect to it.
++// Returns false if the path is not ours (the MeshCom web server handles it then).
++bool pd4cwWebRequest(WiFiClient &c, const char *path, bool own)
++{
++    const bool page = !strcmp(path, "/") || !strcmp(path, "/pd4cw") || !strcmp(path, "/pd4cw/");
++    if (pd4cwOtaBusy()) { sendStatusPage(c, true); return true; }
++    if (page && doneActive()) { sendStatusPage(c, false); s_done[0] = '\0'; return true; }   // shown once, then everything is normal
++    if (!strncmp(path, "/pd4cw/stick", 12)) { sendStickJson(c); return true; }
++    if (!strncmp(path, "/pd4cw/list", 11))  { sendListJson(c); return true; }
++    if (!strncmp(path, "/pd4cw/install", 14))
++    {
++        pd4cwOtaStart();
++        sendHead(c, "application/json"); c.print(F("{\"ok\":true}"));
++        return true;
++    }
++    if (!strncmp(path, "/pd4cw/check", 12))
++    {
++        FwNetStatus st; fwNetGetStatus(st);
++        bool ok = (st.state != FWS_BUSY) && hasIPaddress && fwNetStart(FWJ_CHECK, 0);
++        sendHead(c, "application/json"); c.printf("{\"ok\":%s}", ok ? "true" : "false");
++        return true;
++    }
++    if (!strcmp(path, "/pd4cw") || !strcmp(path, "/pd4cw/") || (own && !strcmp(path, "/")))
++    {
++        sendUpdatePage(c);
++        return true;
++    }
++    if (own)
++    {
++        c.print(F("HTTP/1.1 302 Found\r\nLocation: /pd4cw\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"));
++        return true;
++    }
++    return false;
++}
++
++// ---- small server while the MeshCom web server is off ----
++static WiFiServer s_srv(80);
++static bool s_srvOn = false;
++
++static void serveOwn(void)
++{
++    WiFiClient c = s_srv.available();
++    if (!c) return;
++    char line[96]; size_t n = 0; uint32_t t0 = millis(); int blank = 0; bool first = true;
++    while (millis() - t0 < 1000 && c.connected())       // request line, then the headers up to the empty line
++    {
++        if (!c.available()) { delay(1); continue; }
++        char ch = c.read();
++        if (ch == '\r') continue;
++        if (ch == '\n') { if (first) { line[n] = 0; first = false; } if (++blank >= 2) break; continue; }
++        blank = 0;
++        if (first && n < sizeof(line) - 1) line[n++] = ch;
++    }
++    if (first) line[n] = 0;
++    char path[64] = "/";                                 // "GET /path HTTP/1.1"
++    const char *a = strchr(line, ' ');
++    if (a) { a++; size_t k = 0; while (a[k] && a[k] != ' ' && a[k] != '?' && k < sizeof(path) - 1) { path[k] = a[k]; k++; } path[k] = 0; }
++    pd4cwWebRequest(c, path, true);
++    c.flush();
++    delay(2);
++    c.stop();
++}
++
++// ---- mDNS: service _pd4cw._tcp (call, env, tag) and the shared name pd4cw.local ----
++static void mdnsTick(void)
++{
++    static uint32_t s_t = 0;
++    if (millis() - s_t < 10000) return;
++    s_t = millis();
++    if (!hasIPaddress || WiFi.status() != WL_CONNECTED) return;
++    esp_err_t e = mdns_service_txt_item_set("_pd4cw", "_tcp", "tag", runningTag());
++    if (e == ESP_OK || e == ESP_ERR_INVALID_STATE) return;      // present, or mDNS not running (AppLink starts it)
++    mdns_txt_item_t txt[3] = {{"call", meshcom_settings.node_call}, {"env", MC_ENV_NAME}, {"tag", runningTag()}};
++    if (mdns_service_add(meshcom_settings.node_call, "_pd4cw", "_tcp", 80, txt, 3) != ESP_OK) return;
++    mdns_ip_addr_t a = {};
++    a.addr.type = ESP_IPADDR_TYPE_V4;
++    a.addr.u_addr.ip4.addr = (uint32_t)WiFi.localIP();
++    mdns_delegate_hostname_remove("pd4cw");                      // stale address after a new lease
++    mdns_delegate_hostname_add("pd4cw", &a);                     // several sticks: the first one answers, it lists the rest
++}
++
++void pd4cwWebTick(void)
++{
++    mdnsTick();
++    bool want = !bWEBSERVER && hasIPaddress && WiFi.status() == WL_CONNECTED;
++    if (want && !s_srvOn) { s_srv.begin(); s_srvOn = true; }
++    else if (!want && s_srvOn) { s_srv.stop(); s_srvOn = false; }
++    if (s_srvOn) serveOwn();
++}
++
++#endif // ESP32 && PD4CW_STICK
 diff --git a/src/fw_update.h b/src/fw_update.h
 index 7730286..c2ec71a 100644
 --- a/src/fw_update.h
@@ -1311,23 +1491,44 @@ index f170583..f584170 100644
  #include "spectral_scan.h"
  #include "lora_setchip.h"
 diff --git a/src/web_functions/web_functions.cpp b/src/web_functions/web_functions.cpp
-index f125981..6ecba36 100644
+index f125981..30e3098 100644
 --- a/src/web_functions/web_functions.cpp
 +++ b/src/web_functions/web_functions.cpp
-@@ -260,6 +260,16 @@ void web_client_html(CommonWebClient web_client)
-         mlog('D', "web.client what=ip ip=%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
-     }
+@@ -751,6 +751,20 @@ void work_webpage(void)
+                         continue;
+                     }
  
 +#if defined(PD4CW_STICK) && defined(ESP32) && !defined(HAS_ETHERNET)
-+    // PD4CW LoRa Stick: while the OTA button prepares an update, and for 3 minutes after an update, the address
-+    // shows a small status page instead of the web interface (commands/cmd_manage.cpp)
-+    {
-+        extern bool pd4cwDonePage(WiFiClient &c);
-+        if(pd4cwDonePage(web_client))
-+            return;
-+    }
++                    // PD4CW LoRa Stick: own update page /pd4cw, and "Preparing update" / "Updated" on every address while
++                    // an update is prepared or was just installed (esp32/pd4cw_web.cpp). Before the AU-busy gate below.
++                    {
++                        extern bool pd4cwWebRequest(WiFiClient &c, const char *path, bool own);
++                        if (pd4cwWebRequest(web_client, wg_path.c_str(), false))
++                        {
++                            web_wipe_request(web_header, wg_path);
++                            web_client.stop();
++                            continue;
++                        }
++                    }
 +#endif
 +
-     // WEB-AUTH-01: the login state is a session cookie, checked in work_webpage()
-     work_webpage();
- }
+ #if defined(ESP32)
+                     // OTA-LOWHEAP-01 A4: while an AU session runs (gate to TLS end) only /austatus and the GUI assets
+                     // are served; every other request, the 10 s mailbox refresh included, would take heap the TLS
+diff --git a/src/web_functions/web_nodefunctioncalls.cpp b/src/web_functions/web_nodefunctioncalls.cpp
+index a7e946b..fdab373 100644
+--- a/src/web_functions/web_nodefunctioncalls.cpp
++++ b/src/web_functions/web_nodefunctioncalls.cpp
+@@ -100,6 +100,12 @@ void webFunctionCall(funCallStruct* functionData) {
+                 // and the request gets no answer). Report the reason: {"otaupdate":"failed","why":"dio|nopart|bootset"}.
+                 auSafebootRefuseReset();
+                 commandAction((char*)"--ota-update", bPhoneReady);
++                #if defined(PD4CW_STICK)
++                // PD4CW LoRa Stick: --ota-update first checks and downloads (commands/cmd_manage.cpp), the restart follows
++                // later; the page then shows "Preparing update" (esp32/pd4cw_web.cpp). Not a failure.
++                functionData->returnCode = WF_RETURNCODE_OKAY;
++                return;
++                #endif
+                 functionData->returnCode = WF_RETURNCODE_FAIL;
+                 functionData->why = auSafebootRefuseWhy();
+                 return;
